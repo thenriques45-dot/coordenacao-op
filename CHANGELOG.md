@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.11.1 - Diagnóstico volta a imprimir
+
+### Correções
+- **"Imprimir diagnóstico" saía em branco** (ficha do aluno › Diagnóstico e aba Estatísticas da turma): a regra de impressão da ata do pré-conselho, que chegou na 4.8.0, escondia também o diagnóstico na hora de imprimir, e só sobravam a data e o "CoordenacaoOP" no topo da folha. Agora ela esconde só o que não é impressão de relatório, e o diagnóstico e a ata saem normalmente.
+
 ## v4.11.0 - Retidos e aprovados do pré-conselho
 
 ### Conselho

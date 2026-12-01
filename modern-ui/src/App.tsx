@@ -680,6 +680,13 @@ const NOVIDADES_4_9_0: NovidadesVersao = {
 };
 
 const NOVIDADES_POR_VERSAO: Record<string, EntradaNovidades> = {
+  "4.11.1": {
+    ...NOVIDADES_4_11_0,
+    outrasMudancas: [
+      ...(NOVIDADES_4_11_0.outrasMudancas ?? []),
+      "Corrigido: \"Imprimir diagnóstico\" (na ficha do aluno e na aba Estatísticas da turma) abria a impressão com a página em branco. O diagnóstico volta a sair completo na impressão e no PDF.",
+    ],
+  },
   "4.11.0": NOVIDADES_4_11_0,
   "4.10.0": NOVIDADES_4_10_0,
   "4.9.0": NOVIDADES_4_9_0,
