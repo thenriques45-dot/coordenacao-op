@@ -40,6 +40,7 @@ import { GestaoTurma } from "./features/ClassManagement";
 import { TelaAtendimentos } from "./features/Atendimentos";
 import { Council, SelecaoConselho, rotuloTurma } from "./features/Council";
 import { PreConselho } from "./features/preConselho/PreConselho";
+import { RelatorioPreConselho } from "./features/preConselho/RelatorioPreConselho";
 import { Dashboard } from "./features/Dashboard";
 import { ImportarAlunoPresente, ImportarAlunosLote, ImportarSaresp, ImportarDados, ImportarDiagnostico, ImportarElegiveis, ImportarExpansoes, ImportarFotos, ImportarNotas, ImportarProvaPaulista, ImportarTarefas } from "./features/Imports";
 import { QuadroKanban } from "./features/KanbanBoard";
@@ -1430,6 +1431,7 @@ export function App() {
   // veio da IA — o construtor mostra um aviso pra conferir a prévia.
   const [pedidoIaRelatorio, setPedidoIaRelatorio] = useState<string | undefined>(undefined);
   const [assistenteRelatorioAberto, setAssistenteRelatorioAberto] = useState(false);
+  const [relatorioPreConselhoAberto, setRelatorioPreConselhoAberto] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
   const [buscaGlobalAberta, setBuscaGlobalAberta] = useState(false);
   const [nomeAlunoParaAbrir, setNomeAlunoParaAbrir] = useState<string | null>(null);
@@ -2476,6 +2478,7 @@ export function App() {
               navegarPara("relatorio-motor");
             }}
             onAbrirAtendimentos={() => navegarPara("relatorio-atendimentos")}
+            onAbrirPreConselho={() => setRelatorioPreConselhoAberto(true)}
             onCriarRelatorio={() => {
               setDefinicaoParaEditar(undefined);
               setPedidoIaRelatorio(undefined);
@@ -2493,6 +2496,15 @@ export function App() {
                 })
                 .catch(() => {});
             }}
+          />
+        )}
+        {tela === "relatorios" && relatorioPreConselhoAberto && (
+          <RelatorioPreConselho
+            turmas={turmas}
+            rotuloTurma={rotuloTurma}
+            bimestreInicial={bimestreSelecionado}
+            agrupamentoInicial="ciclo"
+            onFechar={() => setRelatorioPreConselhoAberto(false)}
           />
         )}
         {tela === "relatorios" && assistenteRelatorioAberto && (

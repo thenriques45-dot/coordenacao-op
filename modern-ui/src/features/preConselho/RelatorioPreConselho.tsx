@@ -1,7 +1,8 @@
 // Relatório do pré-conselho: junta, de todas as turmas, os alunos marcados
 // como "Caso de reprovação" (retidos) ou "Caso de aprovação" (aprovados) no
 // pré-conselho do bimestre escolhido, num único documento para imprimir ou
-// salvar em PDF, separado por turma.
+// salvar em PDF, separado por turma, por ciclo (Fundamental/EM) ou por
+// período (manhã, tarde, noite).
 
 import { FileText, Printer, ShieldAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -19,7 +20,15 @@ import {
 } from "./calculos";
 import "./preConselho.css";
 
-type TurmaBase = { caminho: string; codigo: string; serie: string | null; ano: number; coordenador_turma?: string | null };
+type TurmaBase = {
+  caminho: string;
+  codigo: string;
+  serie: string | null;
+  ano: number;
+  coordenador_turma?: string | null;
+  ciclo?: string | null;
+  periodo?: string | null;
+};
 
 type DisciplinaApi = {
   nome: string;
@@ -41,20 +50,27 @@ type AlunoApi = {
 
 type TurmaApi = { alunos: AlunoApi[] };
 
-export type GrupoIndicados = {
+/** Resultado de uma turma: os alunos com a indicação pedida. */
+type TurmaIndicados = {
   caminho: string;
   rotulo: string;
   coordenador: string | null;
+  ciclo: string;
+  periodo: string;
   alunos: LinhaPreConselho[];
 };
+
+type Agrupamento = "turma" | "ciclo" | "periodo";
 
 type Resultado = {
   bimestre: number;
   tipo: Decisao;
-  grupos: GrupoIndicados[];
-  semIndicados: string[];
+  turmas: TurmaIndicados[];
+  semIndicados: { rotulo: string; ciclo: string; periodo: string }[];
   falhas: { rotulo: string; erro: string }[];
 };
+
+type Grupo = { chave: string; titulo: string; coordenador: string | null; mostrarTurma: boolean; alunos: { turma: string; linha: LinhaPreConselho }[] };
 
 const OPCOES_BIMESTRE = [
   { valor: "1", rotulo: "1º bimestre" },
@@ -68,9 +84,48 @@ const TIPOS: Record<Decisao, { titulo: string; caso: string; nenhum: string }> =
   aprovacao: { titulo: "Relatório de aprovados", caso: "caso de aprovação", nenhum: "Turmas sem casos de aprovação marcados" },
 };
 
+const ROTULO_AGRUPAMENTO: Record<Agrupamento, string> = {
+  turma: "Por turma",
+  ciclo: "Por ciclo (Fundamental / Ensino Médio)",
+  periodo: "Por período (manhã, tarde, noite)",
+};
+
 const AVISO_INTERNO = "DOCUMENTO INTERNO — USO EXCLUSIVO DOS PROFESSORES";
 const AVISO_INTERNO_DETALHE =
   "Registro de trabalho do pré-conselho. Não deve ser entregue a estudantes ou responsáveis, divulgado ou anexado ao prontuário do aluno.";
+
+function normalizar(texto: string) {
+  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleUpperCase("pt-BR").trim();
+}
+
+/** Ciclo da turma em dois grupos: Ensino Fundamental ou Ensino Médio. */
+export function cicloDaTurma(turma: Pick<TurmaBase, "ciclo" | "serie" | "codigo">) {
+  const ciclo = normalizar(turma.ciclo ?? "");
+  if (ciclo === "EM") return "Ensino Médio";
+  if (["EI", "EFAI", "EFAF", "EF", "FUND"].includes(ciclo)) return "Ensino Fundamental";
+  // Turma sem ciclo cadastrado: decide pela série ("1ª Série" é EM, "6º Ano" é fundamental).
+  const texto = normalizar(`${turma.serie ?? ""} ${turma.codigo ?? ""}`);
+  if (/\bSERIE\b/.test(texto) || /\bEM\b/.test(texto)) return "Ensino Médio";
+  if (/\bANO\b/.test(texto) || /^\d+\s*[º°O]?\s*A/.test(texto)) return "Ensino Fundamental";
+  return "Sem ciclo";
+}
+
+export function periodoDaTurma(turma: Pick<TurmaBase, "periodo">) {
+  const periodo = normalizar(turma.periodo ?? "");
+  if (!periodo) return "Sem período";
+  if (periodo.startsWith("MANHA")) return "Manhã";
+  if (periodo.startsWith("TARDE")) return "Tarde";
+  if (periodo.startsWith("NOITE")) return "Noite";
+  if (periodo.startsWith("INTEGRAL")) return "Integral";
+  return turma.periodo!.trim();
+}
+
+const ORDEM_GRUPOS = ["Ensino Fundamental", "Ensino Médio", "Manhã", "Tarde", "Noite", "Integral"];
+
+function ordemGrupo(titulo: string) {
+  const indice = ORDEM_GRUPOS.indexOf(titulo);
+  return indice === -1 ? ORDEM_GRUPOS.length + (titulo.startsWith("Sem ") ? 1 : 0) : indice;
+}
 
 function paraAlunoPre(aluno: AlunoApi): AlunoPre {
   return {
@@ -99,21 +154,51 @@ function formatarPercentual(valor: number | null | undefined) {
   return typeof valor === "number" && Number.isFinite(valor) ? `${Math.round(valor)}%` : "-";
 }
 
+function valorGrupo(item: { ciclo: string; periodo: string }, agrupamento: Agrupamento) {
+  return agrupamento === "ciclo" ? item.ciclo : item.periodo;
+}
+
+/** Monta os grupos do documento conforme o agrupamento e o filtro escolhidos. */
+function montarGrupos(turmas: TurmaIndicados[], agrupamento: Agrupamento, filtro: string): Grupo[] {
+  if (agrupamento === "turma") {
+    return turmas.map((t) => ({
+      chave: t.caminho,
+      titulo: t.rotulo,
+      coordenador: t.coordenador,
+      mostrarTurma: false,
+      alunos: t.alunos.map((linha) => ({ turma: t.rotulo, linha })),
+    }));
+  }
+  const mapa = new Map<string, Grupo>();
+  for (const t of turmas) {
+    const titulo = valorGrupo(t, agrupamento);
+    if (filtro && titulo !== filtro) continue;
+    const grupo = mapa.get(titulo) ?? { chave: titulo, titulo, coordenador: null, mostrarTurma: true, alunos: [] };
+    grupo.alunos.push(...t.alunos.map((linha) => ({ turma: t.rotulo, linha })));
+    mapa.set(titulo, grupo);
+  }
+  return [...mapa.values()].sort((a, b) => ordemGrupo(a.titulo) - ordemGrupo(b.titulo) || a.titulo.localeCompare(b.titulo, "pt-BR"));
+}
+
 export function RelatorioPreConselho({
   turmas,
   rotuloTurma,
   bimestreInicial,
+  agrupamentoInicial = "turma",
   onFechar,
 }: {
   turmas: TurmaBase[];
   rotuloTurma: (turma: TurmaBase) => string;
   bimestreInicial: string;
+  agrupamentoInicial?: Agrupamento;
   onFechar: () => void;
 }) {
   const [bimestre, setBimestre] = useState(
     OPCOES_BIMESTRE.some((o) => o.valor === bimestreInicial) ? bimestreInicial : "1",
   );
   const [tipo, setTipo] = useState<Decisao>("reprovacao");
+  const [agrupamento, setAgrupamento] = useState<Agrupamento>(agrupamentoInicial);
+  const [filtro, setFiltro] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [progresso, setProgresso] = useState(0);
   const [resultado, setResultado] = useState<Resultado | null>(null);
@@ -122,43 +207,57 @@ export function RelatorioPreConselho({
   const ordenadas = [...turmas].sort((a, b) =>
     rotuloTurma(a).localeCompare(rotuloTurma(b), "pt-BR", { numeric: true }),
   );
+  const opcoesFiltro =
+    agrupamento === "turma"
+      ? []
+      : [...new Set(ordenadas.map((t) => (agrupamento === "ciclo" ? cicloDaTurma(t) : periodoDaTurma(t))))].sort(
+          (a, b) => ordemGrupo(a) - ordemGrupo(b) || a.localeCompare(b, "pt-BR"),
+        );
 
   async function gerar() {
     setCarregando(true);
     setResultado(null);
     setProgresso(0);
     const numero = Number.parseInt(bimestre, 10) || 1;
-    const grupos: GrupoIndicados[] = [];
-    const semIndicados: string[] = [];
+    const encontrados: TurmaIndicados[] = [];
+    const semIndicados: Resultado["semIndicados"] = [];
     const falhas: { rotulo: string; erro: string }[] = [];
     for (const [indice, turma] of ordenadas.entries()) {
       const rotulo = rotuloTurma(turma);
+      const ciclo = cicloDaTurma(turma);
+      const periodo = periodoDaTurma(turma);
       try {
         const dados = await invokeApp<DadosPreConselho>("carregar_pre_conselho", { caminho: turma.caminho, bimestre });
         const registros = dados && typeof dados === "object" ? dados : {};
         // Sem nenhuma indicação do tipo pedido não precisa abrir o arquivo inteiro da turma.
         const temIndicacao = Object.values(registros.alunos ?? {}).some((r) => r?.decisao === tipo);
-        if (!temIndicacao) {
-          semIndicados.push(rotulo);
+        const alunos = temIndicacao
+          ? indicadosDaTurma(
+              ((await invokeApp<TurmaApi>("carregar_turma", { caminho: turma.caminho, bimestre }))?.alunos ?? []).map(paraAlunoPre),
+              numero,
+              registros,
+              tipo,
+            )
+          : [];
+        if (alunos.length) {
+          encontrados.push({ caminho: turma.caminho, rotulo, coordenador: turma.coordenador_turma ?? null, ciclo, periodo, alunos });
         } else {
-          const detalhe = await invokeApp<TurmaApi>("carregar_turma", { caminho: turma.caminho, bimestre });
-          const alunos = indicadosDaTurma((detalhe?.alunos ?? []).map(paraAlunoPre), numero, registros, tipo);
-          if (alunos.length) {
-            grupos.push({ caminho: turma.caminho, rotulo, coordenador: turma.coordenador_turma ?? null, alunos });
-          } else {
-            semIndicados.push(rotulo);
-          }
+          semIndicados.push({ rotulo, ciclo, periodo });
         }
       } catch (erro) {
         falhas.push({ rotulo, erro: String(erro) });
       }
       setProgresso(indice + 1);
     }
-    setResultado({ bimestre: numero, tipo, grupos, semIndicados, falhas });
+    setResultado({ bimestre: numero, tipo, turmas: encontrados, semIndicados, falhas });
     setCarregando(false);
   }
 
-  const totalIndicados = resultado?.grupos.reduce((total, grupo) => total + grupo.alunos.length, 0) ?? 0;
+  const grupos = resultado ? montarGrupos(resultado.turmas, agrupamento, filtro) : [];
+  const totalIndicados = grupos.reduce((total, grupo) => total + grupo.alunos.length, 0);
+  const semIndicadosVisiveis =
+    resultado?.semIndicados.filter((t) => agrupamento === "turma" || !filtro || valorGrupo(t, agrupamento) === filtro) ?? [];
+  const turmasNoRelatorio = new Set(grupos.flatMap((g) => g.alunos.map((a) => a.turma))).size;
 
   return (
     <>
@@ -188,9 +287,9 @@ export function RelatorioPreConselho({
               </select>
             </div>
             <div className="summary-selector">
-              <label htmlFor="bimestre-relatorio-retidos">Bimestre</label>
+              <label htmlFor="bimestre-relatorio-pre">Bimestre</label>
               <select
-                id="bimestre-relatorio-retidos"
+                id="bimestre-relatorio-pre"
                 value={bimestre}
                 disabled={carregando}
                 onChange={(event) => {
@@ -203,6 +302,38 @@ export function RelatorioPreConselho({
                 ))}
               </select>
             </div>
+            <div className="summary-selector">
+              <label htmlFor="agrupamento-relatorio-pre">Separar</label>
+              <select
+                id="agrupamento-relatorio-pre"
+                value={agrupamento}
+                disabled={carregando}
+                onChange={(event) => {
+                  setAgrupamento(event.target.value as Agrupamento);
+                  setFiltro("");
+                }}
+              >
+                {(Object.keys(ROTULO_AGRUPAMENTO) as Agrupamento[]).map((valor) => (
+                  <option key={valor} value={valor}>{ROTULO_AGRUPAMENTO[valor]}</option>
+                ))}
+              </select>
+            </div>
+            {agrupamento !== "turma" && (
+              <div className="summary-selector">
+                <label htmlFor="filtro-relatorio-pre">{agrupamento === "ciclo" ? "Ciclo" : "Período"}</label>
+                <select
+                  id="filtro-relatorio-pre"
+                  value={filtro}
+                  disabled={carregando}
+                  onChange={(event) => setFiltro(event.target.value)}
+                >
+                  <option value="">Todos</option>
+                  {opcoesFiltro.map((valor) => (
+                    <option key={valor} value={valor}>{valor}</option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {carregando && (
               <p className="diag-modal-dica">Lendo as turmas... {progresso} de {ordenadas.length}</p>
@@ -212,13 +343,13 @@ export function RelatorioPreConselho({
               <div className="pc-relatorio-resumo">
                 <p>
                   <strong>{totalIndicados}</strong> aluno{totalIndicados === 1 ? "" : "s"} marcado{totalIndicados === 1 ? "" : "s"} como {TIPOS[resultado.tipo].caso}
-                  {resultado.grupos.length > 0 && <> em <strong>{resultado.grupos.length}</strong> turma{resultado.grupos.length === 1 ? "" : "s"}</>}
-                  {" "}no {resultado.bimestre}º bimestre.
+                  {turmasNoRelatorio > 0 && <> em <strong>{turmasNoRelatorio}</strong> turma{turmasNoRelatorio === 1 ? "" : "s"}</>}
+                  {" "}no {resultado.bimestre}º bimestre{filtro ? ` (${filtro})` : ""}.
                 </p>
-                {resultado.grupos.length > 0 && (
+                {grupos.length > 0 && (
                   <ul>
-                    {resultado.grupos.map((grupo) => (
-                      <li key={grupo.caminho}>{grupo.rotulo}: {grupo.alunos.length}</li>
+                    {grupos.map((grupo) => (
+                      <li key={grupo.chave}>{grupo.titulo}: {grupo.alunos.length}</li>
                     ))}
                   </ul>
                 )}
@@ -257,7 +388,14 @@ export function RelatorioPreConselho({
       {imprimindo && resultado &&
         createPortal(
           <div className="diag-impressao pc-impressao">
-            <DocumentoRetidos resultado={resultado} />
+            <DocumentoIndicados
+              resultado={resultado}
+              grupos={grupos}
+              agrupamento={agrupamento}
+              filtro={filtro}
+              semIndicados={semIndicadosVisiveis.map((t) => t.rotulo)}
+              totalTurmas={turmasNoRelatorio}
+            />
           </div>,
           document.body,
         )}
@@ -265,11 +403,26 @@ export function RelatorioPreConselho({
   );
 }
 
-function DocumentoRetidos({ resultado }: { resultado: Resultado }) {
-  const { bimestre, tipo, grupos, semIndicados, falhas } = resultado;
+function DocumentoIndicados({
+  resultado,
+  grupos,
+  agrupamento,
+  filtro,
+  semIndicados,
+  totalTurmas,
+}: {
+  resultado: Resultado;
+  grupos: Grupo[];
+  agrupamento: Agrupamento;
+  filtro: string;
+  semIndicados: string[];
+  totalTurmas: number;
+}) {
+  const { bimestre, tipo, falhas } = resultado;
   const textos = TIPOS[tipo];
   const hoje = new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
   const total = grupos.reduce((soma, grupo) => soma + grupo.alunos.length, 0);
+  const recorte = filtro ? ` · ${filtro}` : agrupamento === "turma" ? "" : ` · ${agrupamento === "ciclo" ? "por ciclo" : "por período"}`;
   return (
     <table className="pc-ata">
       {/* thead/tfoot se repetem em cada folha impressa: o aviso aparece em todas. */}
@@ -277,7 +430,7 @@ function DocumentoRetidos({ resultado }: { resultado: Resultado }) {
         <tr><td><div className="pc-ata-faixa">{AVISO_INTERNO}</div></td></tr>
       </thead>
       <tfoot>
-        <tr><td><div className="pc-ata-rodape">{AVISO_INTERNO} · {textos.titulo} · {bimestre}º bimestre</div></td></tr>
+        <tr><td><div className="pc-ata-rodape">{AVISO_INTERNO} · {textos.titulo} · {bimestre}º bimestre{recorte}</div></td></tr>
       </tfoot>
       <tbody><tr><td>
       <div className="pc-ata-aviso">
@@ -289,22 +442,23 @@ function DocumentoRetidos({ resultado }: { resultado: Resultado }) {
       </div>
 
       <header className="pc-ata-cabecalho">
-        <span>Pré-conselho de classe · {bimestre}º bimestre</span>
+        <span>Pré-conselho de classe · {bimestre}º bimestre{recorte}</span>
         <h1>{textos.titulo}</h1>
         <p>
-          Data: {hoje} · {total} aluno{total === 1 ? "" : "s"} indicado{total === 1 ? "" : "s"} como {textos.caso} em {grupos.length} turma{grupos.length === 1 ? "" : "s"}
+          Data: {hoje} · {total} aluno{total === 1 ? "" : "s"} indicado{total === 1 ? "" : "s"} como {textos.caso} em {totalTurmas} turma{totalTurmas === 1 ? "" : "s"}
         </p>
       </header>
 
       {grupos.map((grupo) => (
-        <section key={grupo.caminho} className="pc-relatorio-turma">
+        <section key={grupo.chave} className="pc-relatorio-turma">
           <h2>
-            {grupo.rotulo}
+            {grupo.titulo}
             <small> · {grupo.alunos.length} aluno{grupo.alunos.length === 1 ? "" : "s"}{grupo.coordenador ? ` · Coordenação: ${grupo.coordenador}` : ""}</small>
           </h2>
-          <table className="pc-ata-tabela">
+          <table className={`pc-ata-tabela pc-relatorio-tabela ${grupo.mostrarTurma ? "com-turma" : ""}`}>
             <thead>
               <tr>
+                {grupo.mostrarTurma && <th>Turma</th>}
                 <th>Nº</th>
                 <th>Aluno</th>
                 <th>RA</th>
@@ -314,8 +468,9 @@ function DocumentoRetidos({ resultado }: { resultado: Resultado }) {
               </tr>
             </thead>
             <tbody>
-              {grupo.alunos.map((linha) => (
-                <tr key={linha.chave}>
+              {grupo.alunos.map(({ turma, linha }) => (
+                <tr key={`${turma}-${linha.chave}`}>
+                  {grupo.mostrarTurma && <td>{turma}</td>}
                   <td>{linha.aluno.chamada || "-"}</td>
                   <td>
                     {linha.aluno.nome}

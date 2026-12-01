@@ -17456,3 +17456,34 @@ th:nth-child(3) {
   font-style: italic;
   margin-top: 2px;
 }
+
+.pc-relatorio-tabela {
+  table-layout: auto;
+}
+
+.pc-relatorio-tabela th,
+.pc-relatorio-tabela td {
+  text-align: left !important;
+  vertical-align: top;
+}
+
+.pc-relatorio-tabela td:nth-child(2) {
+  min-width: 0;
+}
+
+/* Nº, RA, média e frequência ficam estreitos; o nome do aluno ganha espaço. */
+.pc-relatorio-tabela:not(.com-turma) td:nth-child(1),
+.pc-relatorio-tabela.com-turma td:nth-child(2) {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.pc-relatorio-tabela:not(.com-turma) td:nth-child(2),
+.pc-relatorio-tabela.com-turma td:nth-child(3) {
+  min-width: 55mm;
+}
+
+.pc-relatorio-tabela.com-turma td:nth-child(1) {
+  white-space: nowrap;
+  width: 1%;
+}
