@@ -507,7 +507,8 @@ fn comparar_valores(a: Option<&ValorExpressao>, b: Option<&ValorExpressao>) -> s
 }
 
 /// Agrupa as linhas (já ordenadas) pelo campo de agrupamento, na ordem
-/// explícita de `ordem_grupos` quando houver (ex.: Manhã/Tarde/Noite), senão
+/// explícita de `ordem_grupos` quando houver (ex.: Manhã/Tarde/Noite; os
+/// grupos que não estão na lista vêm depois, em ordem alfabética), senão
 /// alfabética. Sem agrupamento configurado, devolve um único bloco sem
 /// rótulo. `limite_por_grupo` corta cada bloco depois de montado — como as
 /// linhas já vieram ordenadas por `ordenacao`, isso é o "Top N por grupo".
@@ -551,8 +552,15 @@ fn agrupar_linhas(
         mapa.entry(chave).or_default().push(linha);
     }
 
+    // Grupos fora de `ordem_grupos` vão depois dos listados, em ordem
+    // alfabética (ex.: agrupar por turma num relatório que também sabe
+    // agrupar por período) em vez de sumirem do relatório.
     let ordem_final: Vec<String> = match &agrupamento.ordem_grupos {
-        Some(ordem) => ordem.clone(),
+        Some(ordem) => {
+            let mut lista = ordem.clone();
+            lista.extend(mapa.keys().filter(|chave| !ordem.contains(chave)).cloned());
+            lista
+        }
         None => mapa.keys().cloned().collect(),
     };
 
@@ -830,6 +838,66 @@ mod testes {
         assert_eq!(total("1ª Série", ""), 3, "\"Todos\" no nível: todos os alunos da 1ª Série");
         assert_eq!(total("", "Básico"), 2, "\"Todos\" na série: os Básicos das duas séries");
         assert_eq!(total("", ""), 5);
+    }
+
+    /// "Retidos e Aprovados do Pré-Conselho": lê a indicação gravada pela
+    /// tela do pré-conselho (chave RA ou "nome:"), filtra por ciclo/período
+    /// e separa por turma, ciclo ou período.
+    #[test]
+    fn pre_conselho_indicacoes_filtra_e_separa() {
+        use super::super::embutidos::definicao_pre_conselho_indicacoes;
+        let turmas = vec![
+            (
+                PathBuf::from("a.json"),
+                turma_fixture(json!({
+                    "codigo": "6º Ano A", "ano": 2026, "serie": "6º Ano", "periodo": "MANHA", "ciclo": "EFAF",
+                    "alunos": {
+                        "111": { "nome": "ALUNO RETIDO", "ativo": true, "matricula": "111", "numero_chamada": 1 },
+                        "222": { "nome": "ALUNO APROVADO", "ativo": true, "matricula": "222", "numero_chamada": 2 },
+                        "333": { "nome": "ALUNO INATIVO", "ativo": false, "matricula": "333", "numero_chamada": 3 }
+                    },
+                    "pre_conselho": { "4": { "alunos": {
+                        "111": { "decisao": "reprovacao", "observacao": "Sem entregas" },
+                        "222": { "decisao": "aprovacao" },
+                        "333": { "decisao": "reprovacao" }
+                    } } }
+                })),
+            ),
+            (
+                PathBuf::from("b.json"),
+                turma_fixture(json!({
+                    "codigo": "1ª Série B", "ano": 2026, "serie": "1ª Série", "periodo": "NOITE",
+                    "alunos": {
+                        "x1": { "nome": "Aluna Sem Ra", "ativo": true, "numero_chamada": 1 }
+                    },
+                    "pre_conselho": { "4": { "alunos": { "nome:ALUNA SEM RA": { "decisao": "reprovacao" } } } }
+                })),
+            ),
+        ];
+        let definicao = definicao_pre_conselho_indicacoes();
+        let gerar = |pares: &[(&str, &str)]| {
+            let informados = pares
+                .iter()
+                .map(|(id, valor)| (id.to_string(), ValorExpressao::Texto(valor.to_string())))
+                .collect::<BTreeMap<_, _>>();
+            let parametros = resolver_parametros(&definicao, &informados);
+            let (secoes, total, ..) = montar_secoes(&definicao, &turmas, "4", 5.0, &parametros);
+            let grupos: Vec<String> = secoes[0].blocos.iter().map(|(rotulo, _)| rotulo.clone().unwrap_or_default()).collect();
+            (total, grupos)
+        };
+
+        assert_eq!(gerar(&[]).0, 2, "padrão: retidos ativos das duas turmas (inativo fica de fora)");
+        assert_eq!(gerar(&[("indicacao", "Aprovado")]).0, 1);
+        assert_eq!(gerar(&[("ciclo", "Ensino Médio")]).0, 1, "turma sem ciclo cadastrado vira EM pela série");
+        assert_eq!(gerar(&[("periodo", "Manhã")]).0, 1);
+        assert_eq!(gerar(&[("separar_por", "Ciclo")]).1, ["Ensino Fundamental", "Ensino Médio"]);
+        assert_eq!(gerar(&[("separar_por", "Período")]).1, ["Manhã", "Noite"]);
+        assert_eq!(gerar(&[("separar_por", "Turma")]).1.len(), 2, "por turma: grupos fora da ordem fixa não somem");
+
+        let parametros = resolver_parametros(&definicao, &BTreeMap::new());
+        let opcoes = calcular_opcoes_parametros(&definicao, &turmas, "4", 5.0, &parametros);
+        assert_eq!(opcoes["ciclo"].valores, ["Ensino Fundamental", "Ensino Médio"]);
+        assert!(opcoes["periodo"].permite_todos);
     }
 
     /// "Top Alunos" (ex-Top 60) agora aceita um parâmetro `quantidade_top`

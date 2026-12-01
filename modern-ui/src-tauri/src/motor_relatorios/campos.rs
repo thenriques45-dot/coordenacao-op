@@ -167,6 +167,38 @@ pub(crate) const CAMPOS: &[CampoRelatorio] = &[
         extrator: campo_turma_periodo,
     },
     CampoRelatorio {
+        id: "turma_periodo_rotulo",
+        rotulo: "Período (Manhã/Tarde/Noite/Integral)",
+        categoria: CategoriaCampo::Turma,
+        tipo: TipoCampo::Texto,
+        requer_parametro: false,
+        extrator: campo_turma_periodo_rotulo,
+    },
+    CampoRelatorio {
+        id: "turma_ciclo",
+        rotulo: "Ciclo (Ensino Fundamental/Ensino Médio)",
+        categoria: CategoriaCampo::Turma,
+        tipo: TipoCampo::Texto,
+        requer_parametro: false,
+        extrator: campo_turma_ciclo,
+    },
+    CampoRelatorio {
+        id: "pre_conselho_indicacao",
+        rotulo: "Pré-conselho — Indicação (Retido/Aprovado)",
+        categoria: CategoriaCampo::Notas,
+        tipo: TipoCampo::Texto,
+        requer_parametro: false,
+        extrator: campo_pre_conselho_indicacao,
+    },
+    CampoRelatorio {
+        id: "pre_conselho_observacao",
+        rotulo: "Pré-conselho — Observação dos Professores",
+        categoria: CategoriaCampo::Notas,
+        tipo: TipoCampo::Texto,
+        requer_parametro: false,
+        extrator: campo_pre_conselho_observacao,
+    },
+    CampoRelatorio {
         id: "media_bimestre",
         rotulo: "Média Global do Bimestre",
         categoria: CategoriaCampo::Notas,
@@ -692,6 +724,102 @@ fn campo_turma_periodo(ctx: &ContextoLinha, _parametro: Option<&str>) -> ValorEx
         .periodo
         .clone()
         .map(ValorExpressao::Texto)
+        .unwrap_or(ValorExpressao::Nulo)
+}
+
+/// "MANHA" -> "Manhã" etc.; "INTEGRAL (9 HORAS)" e "(7 HORAS)" viram
+/// "Integral". Sem período cadastrado, avalia pra Nulo.
+pub(crate) fn rotulo_periodo_turma(periodo: Option<&str>) -> Option<String> {
+    let bruto = periodo?.trim();
+    if bruto.is_empty() {
+        return None;
+    }
+    let normalizado = normalizar_texto_basico(bruto);
+    let rotulo = if normalizado.starts_with("MANHA") {
+        "Manhã"
+    } else if normalizado.starts_with("TARDE") {
+        "Tarde"
+    } else if normalizado.starts_with("NOITE") {
+        "Noite"
+    } else if normalizado.starts_with("INTEGRAL") {
+        "Integral"
+    } else {
+        return Some(bruto.to_string());
+    };
+    Some(rotulo.to_string())
+}
+
+/// Ciclo em dois grupos: "Ensino Fundamental" (EI/EFAI/EFAF) ou "Ensino
+/// Médio" (EM). Turma sem ciclo cadastrado decide pela série/código
+/// ("1ª Série" é EM, "6º Ano" é fundamental) — mesma regra do conselho final.
+pub(crate) fn rotulo_ciclo_turma(turma: &TurmaArquivo) -> Option<String> {
+    let ciclo = normalizar_texto_basico(turma.ciclo.as_deref().unwrap_or(""));
+    match ciclo.as_str() {
+        "EM" => return Some("Ensino Médio".to_string()),
+        "EI" | "EFAI" | "EFAF" | "EF" | "FUND" => return Some("Ensino Fundamental".to_string()),
+        _ => {}
+    }
+    let texto = normalizar_texto_basico(&format!("{} {}", turma.serie.as_deref().unwrap_or(""), turma.codigo));
+    let palavras: Vec<&str> = texto.split_whitespace().collect();
+    if palavras.iter().any(|p| *p == "SERIE" || *p == "EM") {
+        Some("Ensino Médio".to_string())
+    } else if palavras.iter().any(|p| *p == "ANO") {
+        Some("Ensino Fundamental".to_string())
+    } else {
+        None
+    }
+}
+
+fn campo_turma_periodo_rotulo(ctx: &ContextoLinha, _parametro: Option<&str>) -> ValorExpressao {
+    rotulo_periodo_turma(ctx.turma.periodo.as_deref())
+        .map(ValorExpressao::Texto)
+        .unwrap_or(ValorExpressao::Nulo)
+}
+
+fn campo_turma_ciclo(ctx: &ContextoLinha, _parametro: Option<&str>) -> ValorExpressao {
+    rotulo_ciclo_turma(ctx.turma).map(ValorExpressao::Texto).unwrap_or(ValorExpressao::Nulo)
+}
+
+/// Registro do aluno no pré-conselho do bimestre da linha
+/// (`pre_conselho[bimestre].alunos[chave]`). A chave é o RA ou, sem RA,
+/// "nome:NOME EM MAIÚSCULAS" — igual a chaveAluno() da tela do pré-conselho.
+fn registro_pre_conselho<'a>(ctx: &'a ContextoLinha) -> Option<&'a Value> {
+    let aluno = ctx.aluno?;
+    let alunos = ctx
+        .turma
+        .outros_campos
+        .get("pre_conselho")?
+        .get(ctx.bimestre)?
+        .get("alunos")?;
+    let ra = ctx
+        .matricula
+        .map(str::trim)
+        .filter(|ra| !ra.is_empty())
+        .map(str::to_string)
+        .or_else(|| aluno.get("matricula").and_then(Value::as_str).map(|ra| ra.trim().to_string()))
+        .filter(|ra| !ra.is_empty());
+    if let Some(registro) = ra.as_deref().and_then(|ra| alunos.get(ra)) {
+        return Some(registro);
+    }
+    let nome = aluno.get("nome").and_then(Value::as_str)?.trim().to_uppercase();
+    alunos.get(format!("nome:{nome}"))
+}
+
+fn campo_pre_conselho_indicacao(ctx: &ContextoLinha, _parametro: Option<&str>) -> ValorExpressao {
+    match registro_pre_conselho(ctx).and_then(|r| r.get("decisao")).and_then(Value::as_str) {
+        Some("reprovacao") => ValorExpressao::Texto("Retido".to_string()),
+        Some("aprovacao") => ValorExpressao::Texto("Aprovado".to_string()),
+        _ => ValorExpressao::Nulo,
+    }
+}
+
+fn campo_pre_conselho_observacao(ctx: &ContextoLinha, _parametro: Option<&str>) -> ValorExpressao {
+    registro_pre_conselho(ctx)
+        .and_then(|r| r.get("observacao"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|texto| !texto.is_empty())
+        .map(|texto| ValorExpressao::Texto(texto.to_string()))
         .unwrap_or(ValorExpressao::Nulo)
 }
 

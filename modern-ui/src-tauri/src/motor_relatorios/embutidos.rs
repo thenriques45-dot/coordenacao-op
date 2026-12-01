@@ -632,6 +632,121 @@ pub(crate) fn definicao_alunos_por_nivel_avd() -> ReportDefinition {
     }
 }
 
+/// Retidos/aprovados do pré-conselho: os alunos que a tela do pré-conselho
+/// marcou como "Caso de reprovação" (Retido) ou "Caso de aprovação"
+/// (Aprovado) no bimestre, de todas as turmas, separados por turma, ciclo ou
+/// período, com filtro opcional de um ciclo ou de um período.
+pub(crate) fn definicao_pre_conselho_indicacoes() -> ReportDefinition {
+    let separar_por = |valor: &str| igual_a(parametro("separar_por"), valor);
+    ReportDefinition {
+        id: "pre_conselho_indicacoes".to_string(),
+        nome: "Retidos e Aprovados do Pré-Conselho".to_string(),
+        descricao: "Lista os alunos indicados no pré-conselho do bimestre como Retido (caso de reprovação) ou \
+             Aprovado (caso de aprovação). Separe por turma, por ciclo (Ensino Fundamental / Ensino Médio) ou \
+             por período (manhã, tarde, noite) e, se quiser, mostre um ciclo ou um período só. Turma sem ciclo \
+             cadastrado é classificada pela série."
+            .to_string(),
+        autor: None,
+        embutido: true,
+        fonte: FiltroTurmas::default(),
+        parametros: vec![
+            DefinicaoParametro {
+                id: "indicacao".to_string(),
+                rotulo: "Indicação do pré-conselho".to_string(),
+                tipo: TipoParametro::Texto,
+                valor_padrao: ValorExpressao::Texto("Retido".to_string()),
+                opcoes: vec!["Retido".to_string(), "Aprovado".to_string()],
+            },
+            DefinicaoParametro {
+                id: "separar_por".to_string(),
+                rotulo: "Separar por".to_string(),
+                tipo: TipoParametro::Texto,
+                valor_padrao: ValorExpressao::Texto("Turma".to_string()),
+                opcoes: vec!["Turma".to_string(), "Ciclo".to_string(), "Período".to_string()],
+            },
+            // Sem opções fixas e usados em filtro "igual a": a lista vem das
+            // turmas e ganha "Todos" (valor vazio, que desliga o filtro).
+            DefinicaoParametro {
+                id: "ciclo".to_string(),
+                rotulo: "Ciclo".to_string(),
+                tipo: TipoParametro::Texto,
+                valor_padrao: ValorExpressao::Texto(String::new()),
+                opcoes: Vec::new(),
+            },
+            DefinicaoParametro {
+                id: "periodo".to_string(),
+                rotulo: "Período".to_string(),
+                tipo: TipoParametro::Texto,
+                valor_padrao: ValorExpressao::Texto(String::new()),
+                opcoes: Vec::new(),
+            },
+        ],
+        secoes: vec![SecaoRelatorio {
+            titulo: None,
+            fonte_linhas: FonteLinhas::PorAluno,
+            filtros: GrupoFiltros {
+                combinador: Combinador::E,
+                condicoes: vec![
+                    FiltroCondicao {
+                        campo: campo("pre_conselho_indicacao"),
+                        operador: Operador::Igual,
+                        valor: Some(parametro("indicacao")),
+                    },
+                    FiltroCondicao {
+                        campo: campo("turma_ciclo"),
+                        operador: Operador::Igual,
+                        valor: Some(parametro("ciclo")),
+                    },
+                    FiltroCondicao {
+                        campo: campo("turma_periodo_rotulo"),
+                        operador: Operador::Igual,
+                        valor: Some(parametro("periodo")),
+                    },
+                ],
+            },
+            colunas: vec![
+                coluna("turma", "Turma", campo("turma_rotulo"), Some(900), Alinhamento::Centro),
+                coluna("numero", "Nº", campo("aluno_numero_chamada"), Some(450), Alinhamento::Centro),
+                coluna("nome", "Aluno", campo("aluno_nome"), Some(2100), Alinhamento::Esquerda),
+                coluna("ra", "RA", campo("aluno_matricula"), Some(1100), Alinhamento::Centro),
+                coluna("indicacao", "Indicação", campo("pre_conselho_indicacao"), Some(950), Alinhamento::Centro),
+                coluna("media", "Média global", campo("media_bimestre"), Some(800), Alinhamento::Centro),
+                coluna("frequencia", "Frequência", campo("frequencia_percentual"), Some(850), Alinhamento::Centro),
+                coluna(
+                    "abaixo",
+                    "Abaixo da média no bimestre",
+                    campo("disciplinas_abaixo_media"),
+                    Some(1800),
+                    Alinhamento::Esquerda,
+                ),
+                coluna("observacao", "Observação", campo("pre_conselho_observacao"), Some(1150), Alinhamento::Esquerda),
+            ],
+            ordenacao: vec![ordenacao("turma"), ordenacao("numero"), ordenacao("nome")],
+            agrupamento: AgrupamentoRelatorio {
+                campo: Some(ExpressaoNo::Se {
+                    condicao: Box::new(separar_por("Ciclo")),
+                    entao: Box::new(campo("turma_ciclo")),
+                    senao: Box::new(ExpressaoNo::Se {
+                        condicao: Box::new(separar_por("Período")),
+                        entao: Box::new(campo("turma_periodo_rotulo")),
+                        senao: Box::new(campo("turma_rotulo")),
+                    }),
+                }),
+                limite_por_grupo: None,
+                limite_parametro: None,
+                ordem_grupos: Some(
+                    ["Ensino Fundamental", "Ensino Médio", "Manhã", "Tarde", "Noite", "Integral"]
+                        .iter()
+                        .map(|grupo| grupo.to_string())
+                        .collect(),
+                ),
+            },
+        }],
+        blocos: Vec::new(),
+        formato_saida: FormatoSaida::Docx,
+    }
+}
+
 pub(crate) fn definicoes_embutidas() -> Vec<ReportDefinition> {
     vec![
         definicao_top60(),
@@ -641,5 +756,6 @@ pub(crate) fn definicoes_embutidas() -> Vec<ReportDefinition> {
         definicao_pendencia_lancamento(),
         definicao_alunos_prioritarios(),
         definicao_alunos_por_nivel_avd(),
+        definicao_pre_conselho_indicacoes(),
     ]
 }
