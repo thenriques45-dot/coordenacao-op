@@ -27,6 +27,7 @@ import {
   SeloResultado,
   useConselhoFinal,
 } from "./conselhoFinal/ConselhoFinal";
+import { type IndicacaoPre, RelatorioPreConselho, useIndicacoesPreConselho } from "./preConselho/RelatorioPreConselho";
 import { type AlunoCf, ehEnsinoMedio, montarSituacoes, normalizarNome } from "./conselhoFinal/calculos";
 
 const WIZARD_CONSELHO_KEY = "coordenacaoop:wizard-conselho-visto:v1";
@@ -426,6 +427,9 @@ export function Council({
   const situacaoPorChave = useMemo(() => new Map(situacoesFinal.map((s) => [s.chave, s])), [situacoesFinal]);
   const chaveDe = (item: Aluno) => item.matricula?.trim() || `nome:${item.nome.trim().toLocaleUpperCase("pt-BR")}`;
   const situacaoAtual = conselhoFinal ? situacaoPorChave.get(chaveDe(aluno)) ?? null : null;
+  // Indicação do pré-conselho (aprovação/reprovação) visível no conselho.
+  const indicacoesPre = useIndicacoesPreConselho(caminhoTurma, turmaDetalhe?.bimestre);
+  const indicacaoAtual = indicacoesPre.get(chaveDe(aluno)) ?? null;
   const semQuintoConceito = conselhoFinal && alunos.length > 0 && !alunos.some((a) => a.disciplinas.some((d) => typeof d.quintoConceito === "number"));
   const [decidirAberto, setDecidirAberto] = useState<{ destino: number | null } | null>(null);
   const [confirmacaoAberta, setConfirmacaoAberta] = useState(false);
@@ -894,6 +898,7 @@ export function Council({
                   </div>
                   <div className="student-list-status">
                     {turmaConfig.elegivel_ativo && item.elegivel && <span className="mini-eligible">{turmaConfig.elegivel_rotulo}</span>}
+                    {indicacoesPre.get(chaveDe(item)) && <SeloIndicacaoPre curto indicacao={indicacoesPre.get(chaveDe(item))!} />}
                     {conselhoFinal && situacaoPorChave.get(chaveDe(item)) ? (
                       <SeloResultado
                         curto
@@ -998,6 +1003,7 @@ export function Council({
               <div className="student-name" style={{ marginTop: "0.6rem" }}>
                 {turmaConfig.elegivel_ativo && aluno.elegivel && <span className="eligible-badge">ALUNO {turmaConfig.elegivel_rotulo.toLocaleUpperCase("pt-BR")}</span>}
                 <h2>{aluno.nome}</h2>
+                {indicacaoAtual && <SeloIndicacaoPre indicacao={indicacaoAtual} />}
                 {turmaConfig.aluno_destaque_ativo && (turmaConfig.aluno_destaque_criterios?.length ?? 0) > 0 && (
                   <div className="student-destaque-badges">
                     {turmaConfig.aluno_destaque_criterios!.map((criterio) => {
@@ -1322,6 +1328,17 @@ export function Council({
   );
 }
 
+function SeloIndicacaoPre({ indicacao, curto = false }: { indicacao: IndicacaoPre; curto?: boolean }) {
+  const reprovacao = indicacao.decisao === "reprovacao";
+  const texto = reprovacao ? "Pré-conselho: caso de reprovação" : "Pré-conselho: caso de aprovação";
+  const titulo = `${texto} (${indicacao.bimestre}º bimestre)`;
+  return (
+    <span className={`pre-indicacao-badge ${indicacao.decisao} ${curto ? "curto" : ""}`} title={titulo}>
+      {curto ? (reprovacao ? "Pré: retenção" : "Pré: aprovação") : titulo}
+    </span>
+  );
+}
+
 export function SelecaoConselho({
   turmas,
   erroTurmas,
@@ -1343,6 +1360,7 @@ export function SelecaoConselho({
 }) {
   const [busca, setBusca] = useState("");
   const [pendriveAberto, setPendriveAberto] = useState(false);
+  const [relatorioPreAberto, setRelatorioPreAberto] = useState(false);
   const [mostrarTutorial, setMostrarTutorial] = useState(() => {
     try {
       return localStorage.getItem(TUTORIAL_CONSELHO_KEY) === null;
@@ -1386,12 +1404,25 @@ export function SelecaoConselho({
           <p>Escolha a turma para iniciar ou reabrir o conselho.</p>
         </div>
         <div className="council-actions">
+          <button onClick={() => setRelatorioPreAberto(true)} disabled={turmas.length === 0}>
+            <FileText size={18} />
+            Relatórios do pré-conselho
+          </button>
           <button className="primary-action" onClick={() => setPendriveAberto(true)}>
             <Usb size={18} />
             Pendrive do conselho
           </button>
         </div>
       </header>
+
+      {relatorioPreAberto && (
+        <RelatorioPreConselho
+          turmas={turmas}
+          rotuloTurma={rotuloTurma}
+          bimestreInicial={bimestreSelecionado}
+          onFechar={() => setRelatorioPreAberto(false)}
+        />
+      )}
 
       {erroTurmas && <div className="data-warning">{erroTurmas}</div>}
 
