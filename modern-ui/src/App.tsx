@@ -580,6 +580,46 @@ const NOVIDADES_4_10_0: NovidadesVersao = {
   outrasMudancas: [],
 };
 
+const NOVIDADES_4_11_0: NovidadesVersao = {
+  paginas: [
+    {
+      area: "Conselho",
+      titulo: "Retidos e aprovados do pré-conselho, de todas as turmas",
+      corpo:
+        "Na tela Conselho, o botão \"Relatórios do pré-conselho\" junta num único PDF os alunos indicados no pré-conselho como caso de reprovação (retidos) ou de aprovação (aprovados), de todas as turmas, separados por turma. Escolha o tipo e o bimestre, clique em \"Gerar relatório\" e depois em imprimir ou salvar PDF.",
+      destaques: [
+        { icone: "documento", titulo: "Tudo numa folha", texto: "Nº, aluno, RA, média do ano, frequência, disciplinas abaixo de 5 e a observação dos professores, turma por turma." },
+        { icone: "config", titulo: "Uso interno", texto: "Sai com o mesmo aviso da ata do pré-conselho: documento de uso exclusivo dos professores." },
+      ],
+      irPara: { rotulo: "Abrir Conselho", tela: "conselhos" },
+    },
+    {
+      area: "Conselho",
+      titulo: "A indicação do pré-conselho aparece no conselho",
+      corpo:
+        "No conselho, inclusive no conselho final do 4º bimestre, o aluno indicado no pré-conselho ganha um selo: vermelho para caso de reprovação e verde para caso de aprovação. O selo aparece ao lado do nome do aluno e na lista da turma (\"Pré: retenção\" ou \"Pré: aprovação\"). Vale a indicação do bimestre mais recente.",
+      destaques: [],
+      irPara: { rotulo: "Abrir Conselho", tela: "conselhos" },
+    },
+    {
+      area: "Relatórios",
+      titulo: "Retidos e aprovados por ciclo ou período",
+      corpo:
+        "No menu Relatórios, o novo relatório \"Retidos e Aprovados do Pré-Conselho\" lista os alunos indicados no pré-conselho no formato de sempre dos relatórios do app. Na hora de gerar, escolha Retido ou Aprovado e separe por turma, por ciclo (Ensino Fundamental / Ensino Médio) ou por período (manhã, tarde, noite).",
+      destaques: [
+        { icone: "filtro", titulo: "Só um ciclo ou período", texto: "Os filtros Ciclo e Período mostram só o Ensino Médio, só a noite e assim por diante, ou \"Todos\"." },
+        { icone: "novidade", titulo: "Também no \"Criar relatório\"", texto: "Indicação e observação do pré-conselho, ciclo e período da turma viraram campos que você pode usar nos seus relatórios." },
+      ],
+      irPara: { rotulo: "Abrir Relatórios", tela: "relatorios" },
+    },
+    // Quem pula da 4.9 direto para a 4.11 não vê a tela da 4.10.0: repete o quadro magnético.
+    ...NOVIDADES_4_10_0.paginas
+      .filter((pagina) => pagina.titulo === "Seu quadro magnético")
+      .map((pagina) => ({ ...pagina, area: `${pagina.area} (chegou na 4.10.0)` })),
+  ],
+  outrasMudancas: [],
+};
+
 const NOVIDADES_4_9_0: NovidadesVersao = {
   paginas: [
     {
@@ -640,6 +680,7 @@ const NOVIDADES_4_9_0: NovidadesVersao = {
 };
 
 const NOVIDADES_POR_VERSAO: Record<string, EntradaNovidades> = {
+  "4.11.0": NOVIDADES_4_11_0,
   "4.10.0": NOVIDADES_4_10_0,
   "4.9.0": NOVIDADES_4_9_0,
   "4.8.0": NOVIDADES_4_8_0,

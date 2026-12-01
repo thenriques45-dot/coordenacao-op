@@ -1,4 +1,4 @@
-import { AlertTriangle, BarChart3, ClipboardList, FileText, FileWarning, FolderGit2, RefreshCw, Sparkles, Users } from "lucide-react";
+import { AlertTriangle, BarChart3, ClipboardList, FileText, FileWarning, FolderGit2, RefreshCw, ShieldAlert, Sparkles, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { invokeApp } from "./appBridge";
 import { CampoParametro, type OpcoesParametro } from "./motorRelatorios/CampoParametro";
@@ -360,6 +360,13 @@ export function RelatoriosMenu({
           <div>
             <strong>Alterações de Notas Pós-Conselho</strong>
             <span>Compara as notas decididas no conselho com o último mapão importado.</span>
+          </div>
+        </button>
+        <button type="button" className="report-menu-card" onClick={() => onAbrirRelatorioMotor("pre_conselho_indicacoes")}>
+          <ShieldAlert size={26} />
+          <div>
+            <strong>Retidos e Aprovados do Pré-Conselho</strong>
+            <span>Lista os alunos indicados como retido ou aprovado no pré-conselho, separados por turma, por ciclo (Fundamental / Ensino Médio) ou por período (manhã, tarde, noite).</span>
           </div>
         </button>
         <button type="button" className="report-menu-card" onClick={onAbrirAtendimentos}>

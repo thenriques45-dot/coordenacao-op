@@ -1,5 +1,16 @@
 # Changelog
 
+## v4.11.0 - Retidos e aprovados do pré-conselho
+
+### Conselho
+- **Relatórios do pré-conselho:** novo botão na tela Conselho que junta, de todas as turmas, os alunos indicados no pré-conselho como caso de reprovação (retidos) ou de aprovação (aprovados) no bimestre escolhido, num único documento para imprimir ou salvar em PDF, separado por turma (nº, aluno, RA, média do ano, frequência, disciplinas abaixo de 5 no ano e observação). Sai com o aviso de documento interno, como a ata do pré-conselho. Turmas sem nenhuma indicação do tipo pedido não têm o arquivo inteiro carregado.
+- **Indicação do pré-conselho no conselho:** selo vermelho ("caso de reprovação") ou verde ("caso de aprovação") no cabeçalho do aluno e selo curto na lista ("Pré: retenção" / "Pré: aprovação"). Vale a indicação do bimestre mais recente até o bimestre do conselho.
+
+### Relatórios
+- **Novo relatório embutido "Retidos e Aprovados do Pré-Conselho"** (motor de relatórios, `pre_conselho_indicacoes`): parâmetros Indicação (Retido/Aprovado), Separar por (Turma/Ciclo/Período), Ciclo e Período (com "Todos"). Colunas: turma, nº, aluno, RA, indicação, média global e frequência, disciplinas abaixo da média no bimestre e observação.
+- **Campos novos no motor:** `turma_ciclo` (Ensino Fundamental/Ensino Médio; sem ciclo cadastrado decide pela série), `turma_periodo_rotulo` (Manhã/Tarde/Noite/Integral), `pre_conselho_indicacao` e `pre_conselho_observacao`.
+- Agrupamento com ordem fixa de grupos não descarta mais os grupos fora da lista: eles vêm depois, em ordem alfabética.
+
 ## v4.10.0 - Quadro magnético
 
 ### Quadro magnético

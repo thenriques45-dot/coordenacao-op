@@ -72,6 +72,15 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="4.11.0" date="2026-12-01">
+      <description>
+        <ul>
+          <li>New report listing the students marked as retained or approved in the pre-council, across all classes</li>
+          <li>The pre-council indication now appears as a badge in the class council</li>
+          <li>Report engine: retained/approved report by class, school stage or shift</li>
+        </ul>
+      </description>
+    </release>
     <release version="4.10.0" date="2026-11-25">
       <description>
         <ul>

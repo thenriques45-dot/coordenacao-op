@@ -17389,3 +17389,70 @@ th:nth-child(3) {
 .conselho-pendencias .students-table {
   width: 100%;
 }
+
+/* Indicação do pré-conselho mostrada no conselho */
+.pre-indicacao-badge {
+  border: 1px solid;
+  border-radius: 5px;
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 800;
+  margin-top: 4px;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+
+.pre-indicacao-badge.curto {
+  font-size: 11px;
+  margin-top: 0;
+  padding: 1px 6px;
+}
+
+.pre-indicacao-badge.reprovacao,
+.student-list-item .pre-indicacao-badge.reprovacao {
+  background: #fde2e4;
+  border-color: #ef9aa2;
+  color: #9b1c27 !important;
+}
+
+.pre-indicacao-badge.aprovacao,
+.student-list-item .pre-indicacao-badge.aprovacao {
+  background: #dcf3e4;
+  border-color: #8fd1a6;
+  color: #1d6b3a !important;
+}
+
+.theme-dark .pre-indicacao-badge.reprovacao,
+.theme-dark .student-list-item .pre-indicacao-badge.reprovacao {
+  background: #4a1d22;
+  border-color: #a8434d;
+  color: #ffc9ce !important;
+}
+
+.theme-dark .pre-indicacao-badge.aprovacao,
+.theme-dark .student-list-item .pre-indicacao-badge.aprovacao {
+  background: #173826;
+  border-color: #3f8a5c;
+  color: #bdf0cf !important;
+}
+
+.pc-relatorio-resumo ul {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+
+.pc-relatorio-turma {
+  break-inside: avoid-page;
+  margin-top: 18px;
+}
+
+.pc-relatorio-turma h2 small {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pc-relatorio-obs {
+  font-size: 11px;
+  font-style: italic;
+  margin-top: 2px;
+}
