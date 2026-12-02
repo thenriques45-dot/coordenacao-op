@@ -445,7 +445,10 @@
 }
 
 @media print {
-  body.imprimindo-diagnostico > *:not(.pc-impressao) {
+  /* Os portais da ata também levam .diag-impressao; esconder tudo que não é
+     .diag-impressao (e não só o que não é .pc-impressao) evita apagar o
+     diagnóstico do aluno/turma, que usa o mesmo body.imprimindo-diagnostico. */
+  body.imprimindo-diagnostico > *:not(.diag-impressao) {
     display: none !important;
   }
 
