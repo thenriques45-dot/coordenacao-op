@@ -128,6 +128,12 @@ export const KANBAN_STORAGE_KEY = "coordenacaoop:quadro-kanban:v1";
 export const KANBAN_COLUMNS_STORAGE_KEY = "coordenacaoop:quadro-kanban-colunas:v1";
 export const CALENDAR_STORAGE_KEY = "coordenacaoop:calendario-gestao:v1";
 export const KANBAN_UPDATED_EVENT = "coordenacaoop:kanban-updated";
+/**
+ * O quadro do Kanban guarda as tarefas no próprio estado e regrava tudo a
+ * cada mudança. Quem cria tarefa de fora (a central de avisos) avisa por
+ * este evento para o quadro aberto recarregar antes de salvar de novo.
+ */
+export const KANBAN_ALTERADO_FORA_EVENT = "coordenacaoop:kanban-alterado-fora";
 // Disparado ao gravar os eventos do calendário (a central confere os avisos).
 export const CALENDARIO_UPDATED_EVENT = "coordenacaoop:calendario-updated";
 

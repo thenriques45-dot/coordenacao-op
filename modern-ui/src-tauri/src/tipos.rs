@@ -334,6 +334,13 @@ pub(crate) struct ResultadoImportacaoElegiveis {
 }
 
 #[derive(Serialize)]
+pub(crate) struct AlunoRiscoFaltas {
+    pub(crate) nome: String,
+    // Presença anual no último Aluno Presente (0–100), quando o relatório traz.
+    pub(crate) anual: Option<f64>,
+}
+
+#[derive(Serialize)]
 pub(crate) struct TurmaResumo {
     pub(crate) codigo: String,
     pub(crate) ano: i64,
@@ -367,6 +374,9 @@ pub(crate) struct TurmaResumo {
     // Alunos ativos marcados em risco de reprovação por faltas no último
     // Aluno Presente importado (aviso automático da central).
     pub(crate) alunos_risco_faltas: usize,
+    // Quem são esses alunos (nome e presença anual), para o aviso dizer os
+    // nomes e virar tarefa no Kanban. Mesma ordem dos nomes.
+    pub(crate) alunos_risco_faltas_lista: Vec<AlunoRiscoFaltas>,
     // Alunos ativos com 3 semanas fechadas seguidas entre 0% e 5% de presença
     // no Aluno Presente: candidatos à NCOM (aviso automático da central).
     pub(crate) alunos_ncom: Vec<String>,

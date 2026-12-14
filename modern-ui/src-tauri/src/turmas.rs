@@ -1803,6 +1803,7 @@ pub(crate) fn resumir_turma(turma: TurmaArquivo, caminho: PathBuf) -> TurmaResum
     let mut followups_pendentes = 0;
     let mut followups_vencidos = 0;
     let mut alunos_risco_faltas = 0;
+    let mut alunos_risco_faltas_lista = Vec::new();
     let mut alunos_ncom = Vec::new();
     let hoje_data = chrono::Local::now().date_naive();
     let hoje_iso = chrono::Local::now().format("%Y-%m-%d").to_string();
@@ -1843,6 +1844,16 @@ pub(crate) fn resumir_turma(turma: TurmaArquivo, caminho: PathBuf) -> TurmaResum
                 .unwrap_or(false)
             {
                 alunos_risco_faltas += 1;
+                let nome = info.get("nome").and_then(Value::as_str).unwrap_or("").trim();
+                if !nome.is_empty() {
+                    alunos_risco_faltas_lista.push(AlunoRiscoFaltas {
+                        nome: nome.to_string(),
+                        anual: info
+                            .get("aluno_presente")
+                            .and_then(|ap| ap.get("anual"))
+                            .and_then(Value::as_f64),
+                    });
+                }
             }
             if info
                 .get("aluno_presente")
@@ -1904,6 +1915,7 @@ pub(crate) fn resumir_turma(turma: TurmaArquivo, caminho: PathBuf) -> TurmaResum
         }
     }
     nomes_alunos.sort();
+    alunos_risco_faltas_lista.sort_by(|a, b| a.nome.cmp(&b.nome));
 
     TurmaResumo {
         codigo: formatar_rotulo_turma_texto(&turma.codigo),
@@ -1928,6 +1940,7 @@ pub(crate) fn resumir_turma(turma: TurmaArquivo, caminho: PathBuf) -> TurmaResum
         followups_pendentes,
         followups_vencidos,
         alunos_risco_faltas,
+        alunos_risco_faltas_lista,
         alunos_ncom,
         conselhos_finalizados,
         // Preenchido em listar_turmas, que cruza com o registro de check-outs.

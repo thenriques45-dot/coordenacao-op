@@ -5,8 +5,11 @@ import {
   chaveData,
   expandirOcorrencias,
   idsDeConclusao,
+  KANBAN_ALTERADO_FORA_EVENT,
   KANBAN_UPDATED_EVENT,
   parseDataLocal,
+  salvarTarefasKanban,
+  statusPadrao,
   tarefaEstaAtiva,
   type KanbanStatus,
   type KanbanTarefa,
@@ -84,7 +87,23 @@ export type AvisoApp = {
   destino?: DestinoLembrete;
   /** Aviso que voltou depois de adiado. */
   adiado?: boolean;
+  /** Avisos sobre alunos: de que se trata e quem são (para listar e virar tarefa). */
+  motivo?: MotivoAvisoAlunos;
+  alunos?: AlunoDoAviso[];
+  /** Tarefa do Kanban criada a partir deste aviso ("Criar tarefa no Kanban"). */
+  tarefaCriadaId?: string;
 };
+
+export type MotivoAvisoAlunos = "risco-faltas" | "ncom";
+
+export type AlunoDoAviso = {
+  turma: string;
+  nome: string;
+  /** Presença anual (0–100) no último Aluno Presente. */
+  anual?: number | null;
+};
+
+
 
 export type AvisoAdiado = { aviso: AvisoApp; ate: string };
 
@@ -459,8 +478,137 @@ export type TurmaParaAvisos = {
   codigo: string;
   followups_vencidos?: number;
   alunos_risco_faltas?: number;
+  alunos_risco_faltas_lista?: { nome: string; anual?: number | null }[];
   alunos_ncom?: string[];
 };
+
+const chaveAluno = (aluno: { turma: string; nome: string }) => `${aluno.turma}|${aluno.nome}`;
+
+function lerMarcaJson<T>(valor: string | undefined): T | null {
+  if (!valor) return null;
+  try {
+    return JSON.parse(valor) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function formatarPresenca(anual?: number | null) {
+  return typeof anual === "number" && Number.isFinite(anual) ? `${Math.round(anual)}%` : "";
+}
+
+/** "7º A: JOÃO (68%), MARIA; 8º B: PEDRO" — corta depois de `limite` nomes. */
+export function resumoAlunosPorTurma(alunos: AlunoDoAviso[], limite = Infinity) {
+  const texto = agruparAlunosPorTurma(alunos.slice(0, limite))
+    .map(({ turma, alunos: daTurma }) =>
+      `${turma}: ${daTurma
+        .map((aluno) => {
+          const presenca = formatarPresenca(aluno.anual);
+          return presenca ? `${aluno.nome} (${presenca})` : aluno.nome;
+        })
+        .join(", ")}`,
+    )
+    .join("; ");
+  const resto = alunos.length - Math.min(alunos.length, limite);
+  return resto > 0 ? `${texto} e mais ${resto}` : texto;
+}
+
+export function agruparAlunosPorTurma(alunos: AlunoDoAviso[]) {
+  const porTurma = new Map<string, AlunoDoAviso[]>();
+  alunos.forEach((aluno) => porTurma.set(aluno.turma, [...(porTurma.get(aluno.turma) ?? []), aluno]));
+  return [...porTurma.entries()].map(([turma, lista]) => ({ turma, alunos: lista }));
+}
+
+/** Todos os alunos em risco por faltas na última verificação das turmas. */
+export function alunosEmRiscoFaltasAtuais(): AlunoDoAviso[] {
+  return lerMarcaJson<AlunoDoAviso[]>(carregarEstado().marcas.riscoLista) ?? [];
+}
+
+/**
+ * De que trata um aviso de alunos. Avisos de antes da 4.12 não guardavam o
+ * motivo nem os nomes: reconhece pelo título.
+ */
+export function motivoDoAviso(aviso: AvisoApp): MotivoAvisoAlunos | null {
+  if (aviso.motivo) return aviso.motivo;
+  if (aviso.tipo !== "frequencia") return null;
+  if (/ncom/i.test(aviso.titulo)) return "ncom";
+  if (/risco por faltas/i.test(aviso.titulo)) return "risco-faltas";
+  return null;
+}
+
+/**
+ * Alunos de que o aviso trata. Aviso antigo de risco por faltas (sem nomes
+ * guardados) mostra quem está em risco agora, segundo a última verificação.
+ */
+export function alunosDoAviso(aviso: AvisoApp): { alunos: AlunoDoAviso[]; atuais: boolean } {
+  if (aviso.alunos?.length) return { alunos: aviso.alunos, atuais: false };
+  if (motivoDoAviso(aviso) === "risco-faltas") return { alunos: alunosEmRiscoFaltasAtuais(), atuais: true };
+  return { alunos: [], atuais: false };
+}
+
+/**
+ * "Criar tarefa no Kanban": uma tarefa com os nomes dos alunos do aviso, por
+ * turma, na primeira coluna, prioridade alta e prazo em uma semana. Os nomes
+ * vão na descrição, então a tarefa também aparece na tela de cada aluno e da
+ * turma. Devolve o id da tarefa (ou o da que este aviso já tinha criado).
+ */
+export function criarTarefaDoAviso(avisoId: string, agora = new Date()): string | null {
+  const estado = carregarEstado();
+  const aviso = estado.avisos.find((item) => item.id === avisoId);
+  if (!aviso) return null;
+  const tarefasAtuais = carregarTarefasKanban();
+  if (aviso.tarefaCriadaId && tarefasAtuais.some((tarefa) => tarefa.id === aviso.tarefaCriadaId)) return aviso.tarefaCriadaId;
+  const motivo = motivoDoAviso(aviso);
+  const { alunos } = alunosDoAviso(aviso);
+  if (!motivo || !alunos.length) return null;
+
+  const total = alunos.length;
+  const titulo =
+    motivo === "ncom"
+      ? `Possível NCOM: verificar ${total === 1 ? "1 aluno" : `${total} alunos`}`
+      : `Alunos em risco de reprovação por faltas (${total})`;
+  const introducao =
+    motivo === "ncom"
+      ? "Alunos com 3 semanas seguidas entre 0% e 5% de presença no Aluno Presente (possível NCOM):"
+      : "Alunos em risco de reprovação por faltas segundo o Aluno Presente (entre parênteses, a presença anual):";
+  const blocos = agruparAlunosPorTurma(alunos).map(
+    ({ turma, alunos: daTurma }) =>
+      `${turma}\n${daTurma
+        .map((aluno) => {
+          const presenca = formatarPresenca(aluno.anual);
+          return `- ${aluno.nome}${presenca ? ` (${presenca})` : ""}`;
+        })
+        .join("\n")}`,
+  );
+  const descricao = `${introducao}\n\n${blocos.join("\n\n")}`;
+  const turmas = [...new Set(alunos.map((aluno) => aluno.turma))];
+  const agoraIso = agora.toISOString();
+  const id = `kanban-${agora.getTime()}`;
+  const tarefa: KanbanTarefa = {
+    id,
+    titulo,
+    descricao,
+    etiquetas: ["Frequência"],
+    responsavel: "Coordenação",
+    prazo: chaveData(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 7)),
+    prioridade: "alta",
+    status: statusPadrao(),
+    vinculo: turmas[0],
+    vinculos: turmas,
+    createdAt: agoraIso,
+    updatedAt: agoraIso,
+  };
+  salvarTarefasKanban([tarefa, ...tarefasAtuais]);
+  window.dispatchEvent(new CustomEvent(KANBAN_ALTERADO_FORA_EVENT));
+  salvarEstado({
+    ...estado,
+    avisos: estado.avisos.map((item) =>
+      item.id === avisoId ? { ...item, tarefaCriadaId: id, alunos, motivo, lidoEm: item.lidoEm ?? agoraIso } : item,
+    ),
+  });
+  return id;
+}
+
 
 /**
  * Avisos automáticos que dependem dos dados das turmas: retornos de
@@ -492,32 +640,63 @@ export function avisosDasTurmas(turmas: TurmaParaAvisos[], agora = new Date()): 
   }
 
   const contagem: Record<string, number> = Object.fromEntries(turmas.map((turma) => [turma.codigo, turma.alunos_risco_faltas ?? 0]));
-  let anterior: Record<string, number> | null = null;
-  try {
-    anterior = marcas.risco ? (JSON.parse(marcas.risco) as Record<string, number>) : null;
-  } catch {
-    anterior = null;
-  }
+  const riscoAgora: AlunoDoAviso[] = turmas.flatMap((turma) =>
+    (turma.alunos_risco_faltas_lista ?? []).map((aluno) => ({ turma: turma.codigo, nome: aluno.nome, anual: aluno.anual ?? null })),
+  );
+  // Sem a lista (dados de versão antiga), fica só com a contagem.
+  const temLista = turmas.some((turma) => Array.isArray(turma.alunos_risco_faltas_lista));
+  const anterior = lerMarcaJson<Record<string, number>>(marcas.risco);
+  const nomesAntes = lerMarcaJson<string[]>(marcas.riscoNomes);
   if (anterior && preferencias.riscoFaltas) {
-    const aumentos = turmas
-      .map((turma) => ({ codigo: turma.codigo, agora: contagem[turma.codigo], antes: anterior![turma.codigo] ?? 0 }))
-      .filter((item) => item.agora > item.antes);
-    if (aumentos.length) {
-      const total = aumentos.reduce((soma, item) => soma + item.agora - item.antes, 0);
+    let novosEmRisco: AlunoDoAviso[] = [];
+    let semNomes: { codigo: string; agora: number; antes: number }[] = [];
+    if (temLista && nomesAntes) {
+      // Avisa quem entrou na lista desde a última verificação, pelo nome.
+      const antes = new Set(nomesAntes);
+      novosEmRisco = riscoAgora.filter((aluno) => !antes.has(chaveAluno(aluno)));
+    } else {
+      // Ainda sem nomes guardados: compara a contagem, como antes, e lista
+      // todos os alunos em risco das turmas que aumentaram.
+      const aumentos = turmas
+        .map((turma) => ({ codigo: turma.codigo, agora: contagem[turma.codigo], antes: anterior[turma.codigo] ?? 0 }))
+        .filter((item) => item.agora > item.antes);
+      const turmasComAumento = new Set(aumentos.map((item) => item.codigo));
+      novosEmRisco = riscoAgora.filter((aluno) => turmasComAumento.has(aluno.turma));
+      if (!novosEmRisco.length) semNomes = aumentos;
+    }
+    if (novosEmRisco.length) {
+      const total = novosEmRisco.length;
       novos.push(
         novoAviso({
           tipo: "frequencia",
+          motivo: "risco-faltas",
+          alunos: novosEmRisco,
+          titulo: total === 1 ? "1 aluno entrou em risco por faltas" : `${total} alunos entraram em risco por faltas`,
+          texto: `Segundo o Aluno Presente. ${resumoAlunosPorTurma(novosEmRisco, 6)}.`,
+          destino: "turmas",
+        }),
+      );
+    } else if (semNomes.length) {
+      const total = semNomes.reduce((soma, item) => soma + item.agora - item.antes, 0);
+      novos.push(
+        novoAviso({
+          tipo: "frequencia",
+          motivo: "risco-faltas",
           titulo: total === 1 ? "1 aluno a mais em risco por faltas" : `${total} alunos a mais em risco por faltas`,
-          texto: `Segundo o Aluno Presente: ${aumentos
+          texto: `Segundo o Aluno Presente: ${semNomes
             .slice(0, 4)
             .map((item) => `${item.codigo} (${item.agora}, +${item.agora - item.antes})`)
-            .join(", ")}${aumentos.length > 4 ? "…" : ""}.`,
+            .join(", ")}${semNomes.length > 4 ? "…" : ""}.`,
           destino: "turmas",
         }),
       );
     }
   }
   marcas.risco = JSON.stringify(contagem);
+  if (temLista) {
+    marcas.riscoNomes = JSON.stringify(riscoAgora.map(chaveAluno));
+    marcas.riscoLista = JSON.stringify(riscoAgora);
+  }
 
   // Possível NCOM: avisa cada aluno uma vez, quando entra na lista.
   const ncomAgora = turmas.flatMap((turma) => (turma.alunos_ncom ?? []).map((nome) => ({ codigo: turma.codigo, nome })));
@@ -535,6 +714,8 @@ export function avisosDasTurmas(turmas: TurmaParaAvisos[], agora = new Date()): 
     novos.push(
       novoAviso({
         tipo: "frequencia",
+        motivo: "ncom",
+        alunos: ncomNovos.map((item) => ({ turma: item.codigo, nome: item.nome })),
         titulo:
           ncomNovos.length === 1
             ? "Possível NCOM: 1 aluno com 3 semanas sem frequência"

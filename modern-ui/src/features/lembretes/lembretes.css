@@ -521,3 +521,84 @@ section.avisos-painel {
 .avisos-painel header .ghost-action {
   white-space: nowrap;
 }
+
+/* Avisos sobre alunos: lista por turma e "Criar tarefa no Kanban". */
+.avisos-painel li.com-alunos {
+  flex-wrap: wrap;
+}
+
+.avisos-alunos {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 10px 10px 36px;
+}
+
+.avisos-alunos-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.avisos-alunos-botoes .ghost-action {
+  align-items: center;
+  display: inline-flex;
+  font-size: 12px;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 9px;
+}
+
+.avisos-alunos-botoes .ghost-action.destaque {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.avisos-alunos-nota {
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  margin: 0;
+}
+
+.avisos-alunos-nota.erro {
+  color: var(--danger, #d92d20);
+}
+
+.avisos-alunos-lista {
+  background: var(--surface-elevated);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 8px 10px;
+}
+
+.avisos-alunos-lista strong {
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.avisos-painel .avisos-alunos-lista ul {
+  list-style: disc;
+  margin: 2px 0 0;
+  overflow: visible;
+  padding: 0 0 0 18px;
+}
+
+.avisos-painel .avisos-alunos-lista li {
+  border-radius: 0;
+  color: var(--text-secondary);
+  display: list-item;
+  font-size: 12px;
+}
+
+.avisos-painel .avisos-alunos-lista li:hover {
+  background: transparent;
+}
+
+.avisos-alunos-lista li span {
+  color: var(--text-tertiary);
+}
