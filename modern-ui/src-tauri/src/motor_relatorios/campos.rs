@@ -198,6 +198,41 @@ pub(crate) const CAMPOS: &[CampoRelatorio] = &[
         requer_parametro: false,
         extrator: campo_pre_conselho_observacao,
     },
+    // Conselho final (4º bimestre + 5º conceito): o mesmo resultado da tela
+    // do conselho final, já com a decisão da coordenação na confirmação
+    // (Manter / Reter o aluno). Vazio para quem não entra no conselho final.
+    CampoRelatorio {
+        id: "conselho_final_resultado",
+        rotulo: "Conselho final — Resultado final (Aprovado, Retido...)",
+        categoria: CategoriaCampo::Notas,
+        tipo: TipoCampo::Texto,
+        requer_parametro: false,
+        extrator: campo_conselho_final_resultado,
+    },
+    CampoRelatorio {
+        id: "conselho_final_confirmado",
+        rotulo: "Conselho final — Resultado confirmado pela coordenação",
+        categoria: CategoriaCampo::Notas,
+        tipo: TipoCampo::Booleano,
+        requer_parametro: false,
+        extrator: campo_conselho_final_confirmado,
+    },
+    CampoRelatorio {
+        id: "conselho_final_disciplinas_retidas",
+        rotulo: "Conselho final — Disciplinas retidas / em dependência",
+        categoria: CategoriaCampo::Notas,
+        tipo: TipoCampo::Texto,
+        requer_parametro: false,
+        extrator: campo_conselho_final_disciplinas_retidas,
+    },
+    CampoRelatorio {
+        id: "conselho_final_disciplinas_apc",
+        rotulo: "Conselho final — Disciplinas aprovadas pelo conselho",
+        categoria: CategoriaCampo::Notas,
+        tipo: TipoCampo::Texto,
+        requer_parametro: false,
+        extrator: campo_conselho_final_disciplinas_apc,
+    },
     CampoRelatorio {
         id: "media_bimestre",
         rotulo: "Média Global do Bimestre",
@@ -820,6 +855,42 @@ fn campo_pre_conselho_observacao(ctx: &ContextoLinha, _parametro: Option<&str>) 
         .map(str::trim)
         .filter(|texto| !texto.is_empty())
         .map(|texto| ValorExpressao::Texto(texto.to_string()))
+        .unwrap_or(ValorExpressao::Nulo)
+}
+
+fn resultado_conselho_final(ctx: &ContextoLinha) -> Option<crate::conselho_final::ResultadoFinalAluno> {
+    crate::conselho_final::calcular_resultado_final_aluno(ctx.turma, ctx.matricula, ctx.aluno?)
+}
+
+fn campo_conselho_final_resultado(ctx: &ContextoLinha, _parametro: Option<&str>) -> ValorExpressao {
+    match resultado_conselho_final(ctx) {
+        Some(r) => ValorExpressao::Texto(r.final_.unwrap_or(r.calculado).rotulo().to_string()),
+        None => ValorExpressao::Nulo,
+    }
+}
+
+fn campo_conselho_final_confirmado(ctx: &ContextoLinha, _parametro: Option<&str>) -> ValorExpressao {
+    match resultado_conselho_final(ctx) {
+        Some(r) => ValorExpressao::Booleano(r.confirmado),
+        None => ValorExpressao::Nulo,
+    }
+}
+
+fn lista_disciplinas_valor(nomes: Vec<String>) -> ValorExpressao {
+    if nomes.is_empty() {
+        ValorExpressao::Nulo
+    } else {
+        ValorExpressao::Texto(nomes.join(", "))
+    }
+}
+
+fn campo_conselho_final_disciplinas_retidas(ctx: &ContextoLinha, _parametro: Option<&str>) -> ValorExpressao {
+    resultado_conselho_final(ctx).map(|r| lista_disciplinas_valor(r.retidas)).unwrap_or(ValorExpressao::Nulo)
+}
+
+fn campo_conselho_final_disciplinas_apc(ctx: &ContextoLinha, _parametro: Option<&str>) -> ValorExpressao {
+    resultado_conselho_final(ctx)
+        .map(|r| lista_disciplinas_valor(r.aprovadas_conselho))
         .unwrap_or(ValorExpressao::Nulo)
 }
 

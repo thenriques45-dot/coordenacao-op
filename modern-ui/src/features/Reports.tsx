@@ -369,6 +369,13 @@ export function RelatoriosMenu({
             <span>Lista os alunos indicados como retido ou aprovado no pré-conselho, separados por turma, por ciclo (Fundamental / Ensino Médio) ou por período (manhã, tarde, noite).</span>
           </div>
         </button>
+        <button type="button" className="report-menu-card" onClick={() => onAbrirRelatorioMotor("conselho_final_resultado")}>
+          <ShieldAlert size={26} />
+          <div>
+            <strong>Resultado Final do Conselho</strong>
+            <span>Lista os aprovados, aprovados pelo conselho, aprovados parcialmente e retidos do conselho final (com as decisões confirmadas pela coordenação), separados por turma, ciclo ou período.</span>
+          </div>
+        </button>
         <button type="button" className="report-menu-card" onClick={onAbrirAtendimentos}>
           <Users size={26} />
           <div>

@@ -72,6 +72,13 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="4.12.2" date="2026-12-14">
+      <description>
+        <ul>
+          <li>New "final council result" report (approved, approved by the council, partially approved, retained) and matching report-builder fields</li>
+        </ul>
+      </description>
+    </release>
     <release version="4.12.1" date="2026-12-14">
       <description>
         <ul>

@@ -421,6 +421,191 @@ pub(crate) fn escrever_relatorio_conselho_final_docx(
     documento.salvar(caminho)
 }
 
+// ---------------------------------------------------------------------------
+// Resultado final calculado (para o motor de relatórios)
+// ---------------------------------------------------------------------------
+//
+// Réplica de calcularAluno() de features/conselhoFinal/calculos.ts: a tela
+// continua sendo a dona das regras; aqui o mesmo cálculo é refeito a partir do
+// arquivo da turma, para que o construtor de relatórios possa filtrar e listar
+// "Aprovado", "Retido" etc. sem a tela aberta. Se mudar uma regra lá, mude
+// aqui também (os testes abaixo cobrem os casos combinados com a coordenação).
+
+const NOTA_MINIMA_CF: f64 = 5.0;
+const LIMITE_PARCIAL_CF: usize = 3;
+const RETIDAS_RETENCAO_CF: usize = 5;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CalculadoCf {
+    Ap,
+    Apc,
+    App,
+    Rt,
+    Decidir,
+    Pendente,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct ResultadoFinalAluno {
+    pub(crate) calculado: CalculadoCf,
+    /// Resultado depois da decisão da coordenação (None = falta decidir).
+    pub(crate) final_: Option<CalculadoCf>,
+    /// Coordenação já confirmou (ou não precisava: aprovado direto).
+    pub(crate) confirmado: bool,
+    /// Disciplinas com Retido (em dependência, se Aprovado Parcialmente).
+    pub(crate) retidas: Vec<String>,
+    pub(crate) aprovadas_conselho: Vec<String>,
+}
+
+impl CalculadoCf {
+    fn sigla(self) -> &'static str {
+        match self {
+            CalculadoCf::Ap => "ap",
+            CalculadoCf::Apc => "apc",
+            CalculadoCf::App => "app",
+            CalculadoCf::Rt => "rt",
+            CalculadoCf::Decidir => "decidir",
+            CalculadoCf::Pendente => "pendente",
+        }
+    }
+
+    pub(crate) fn rotulo(self) -> &'static str {
+        match self {
+            CalculadoCf::Ap => "Aprovado",
+            CalculadoCf::Apc => "Aprovado pelo Conselho",
+            CalculadoCf::App => "Aprovado Parcialmente",
+            CalculadoCf::Rt => "Retido",
+            CalculadoCf::Decidir => "Precisa de decisão",
+            CalculadoCf::Pendente => "Falta 5º conceito",
+        }
+    }
+}
+
+/// Mesma regra de ehEnsinoMedio() da tela: "Série" ou "EM" na série/código.
+pub(crate) fn turma_eh_ensino_medio(turma: &TurmaArquivo) -> bool {
+    let texto = normalizar_texto_basico(&format!(
+        "{} {}",
+        turma.serie.as_deref().unwrap_or(""),
+        turma.codigo
+    ))
+    .replace(['-', '–'], " ");
+    texto.split(|c: char| !c.is_alphanumeric()).any(|p| p == "SERIE" || p == "EM")
+}
+
+/// Registro do aluno em `conselho_final` (chave RA ou "nome:NOME").
+fn registro_conselho_final<'a>(turma: &'a TurmaArquivo, matricula: Option<&str>, aluno: &Value) -> Option<&'a Value> {
+    let mapa = turma.outros_campos.get("conselho_final")?;
+    let ra = matricula
+        .map(str::trim)
+        .filter(|ra| !ra.is_empty())
+        .map(str::to_string)
+        .or_else(|| aluno.get("matricula").and_then(Value::as_str).map(|ra| ra.trim().to_string()))
+        .filter(|ra| !ra.is_empty());
+    if let Some(registro) = ra.as_deref().and_then(|ra| mapa.get(ra)) {
+        return Some(registro);
+    }
+    let nome = aluno.get("nome").and_then(Value::as_str)?.trim().to_uppercase();
+    mapa.get(format!("nome:{nome}"))
+}
+
+fn status_salvo(valor: Option<&Value>) -> Option<&'static str> {
+    match valor.and_then(|v| v.get("status")).and_then(Value::as_str) {
+        Some("ap") => Some("ap"),
+        Some("apc") => Some("apc"),
+        Some("rt") => Some("rt"),
+        _ => None,
+    }
+}
+
+/// Resultado do conselho final de um aluno, ou None quando o aluno não entra
+/// no conselho final (inativo, ou sem nenhuma nota do fim do ano).
+pub(crate) fn calcular_resultado_final_aluno(
+    turma: &TurmaArquivo,
+    matricula: Option<&str>,
+    aluno: &Value,
+) -> Option<ResultadoFinalAluno> {
+    if !aluno.get("ativo").and_then(Value::as_bool).unwrap_or(true) {
+        return None;
+    }
+    let carga_horaria = turma.carga_horaria.clone().unwrap_or_default();
+    let disciplinas = extrair_disciplinas(aluno, "4", &carga_horaria);
+    let registro = registro_conselho_final(turma, matricula, aluno);
+    let registros_disc = registro.and_then(|r| r.get("disciplinas")).and_then(Value::as_object);
+
+    // alunoNoFimDoAno()
+    let tem_decisao = registros_disc.map(|m| !m.is_empty()).unwrap_or(false);
+    let tem_nota = disciplinas
+        .iter()
+        .any(|d| d.media_original.is_some() || d.media_conselho.is_some() || d.quinto_conceito.is_some());
+    if !tem_decisao && !tem_nota {
+        return None;
+    }
+
+    let expansao = disciplinas_so_de_expansao(
+        turma.disciplinas_expansao.as_deref(),
+        turma.disciplinas_regulares.as_deref(),
+    )
+    .into_iter()
+    .map(|nome| normalizar_texto_basico(&nome.replace(['-', '–'], " ")))
+    .collect::<std::collections::BTreeSet<_>>();
+
+    let mut retidas = Vec::new();
+    let mut retidas_expansao = 0usize;
+    let mut aprovadas_conselho = Vec::new();
+    let mut pendentes = 0usize;
+    for d in &disciplinas {
+        let reg = registros_disc.and_then(|m| m.get(&d.nome));
+        let quinto_conselho = reg.and_then(|r| r.get("quinto")).and_then(valor_para_f64);
+        let quinto = quinto_conselho.or(d.quinto_conceito);
+        let status = status_salvo(reg).or_else(|| {
+            quinto.map(|nota| if nota >= NOTA_MINIMA_CF { "ap" } else { "rt" })
+        });
+        match status {
+            Some("rt") => {
+                if expansao.contains(&normalizar_texto_basico(&d.nome.replace(['-', '–'], " "))) {
+                    retidas_expansao += 1;
+                }
+                retidas.push(d.nome.clone());
+            }
+            Some("apc") => aprovadas_conselho.push(d.nome.clone()),
+            Some(_) => {}
+            None => pendentes += 1,
+        }
+    }
+
+    // calcularResultado()
+    let n = retidas.len();
+    let calculado = if pendentes > 0 {
+        CalculadoCf::Pendente
+    } else if n >= RETIDAS_RETENCAO_CF {
+        CalculadoCf::Rt
+    } else if n == 0 {
+        if aprovadas_conselho.is_empty() { CalculadoCf::Ap } else { CalculadoCf::Apc }
+    } else if !turma_eh_ensino_medio(turma) || n > LIMITE_PARCIAL_CF || retidas_expansao > 0 {
+        CalculadoCf::Decidir
+    } else {
+        CalculadoCf::App
+    };
+
+    // Decisão da coordenação na tela de confirmação.
+    let decisao = registro.and_then(|r| r.get("decisao")).and_then(Value::as_str);
+    let decidido_sobre = registro.and_then(|r| r.get("decidido_sobre")).and_then(Value::as_str);
+    let decisao_valida = decisao.is_some() && decidido_sobre == Some(calculado.sigla());
+    let (final_, confirmado) = match calculado {
+        CalculadoCf::Ap => {
+            let reter = decisao == Some("reter") && decisao_valida;
+            (Some(if reter { CalculadoCf::Rt } else { CalculadoCf::Ap }), true)
+        }
+        CalculadoCf::Pendente => (None, false),
+        _ if decisao_valida && decisao == Some("reter") => (Some(CalculadoCf::Rt), true),
+        CalculadoCf::Decidir => (None, false),
+        _ if decisao_valida && decisao == Some("manter") => (Some(calculado), true),
+        _ => (Some(calculado), false),
+    };
+
+    Some(ResultadoFinalAluno { calculado, final_, confirmado, retidas, aprovadas_conselho })
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
