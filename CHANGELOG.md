@@ -1,5 +1,11 @@
 # Changelog
 
+## v4.12.2 - Resultado final do conselho nos relatórios
+
+### Relatórios
+- **Novo relatório "Resultado Final do Conselho"**: lista o resultado de cada aluno no conselho final (Aprovado, Aprovado pelo Conselho, Aprovado Parcialmente ou Retido), já com as decisões tomadas na tela "Confirmar resultado final" (Manter / Reter o aluno). Escolha um resultado ou Todos, separe por turma, ciclo ou período e mostre as disciplinas retidas (ou em dependência) e as aprovadas pelo conselho. Alunos com o conselho ainda incompleto aparecem como "Falta 5º conceito" ou "Precisa de decisão".
+- **Construtor de relatórios**: novos campos em "de onde vem o valor": "Conselho final — Resultado final", "Resultado confirmado pela coordenação", "Disciplinas retidas / em dependência" e "Disciplinas aprovadas pelo conselho". O resultado final pode ser usado como filtro escolhido numa lista.
+
 ## v4.12.1 - Tela de confirmação do conselho final sem sobreposição
 
 ### Correções

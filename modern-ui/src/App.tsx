@@ -709,6 +709,14 @@ const NOVIDADES_4_9_0: NovidadesVersao = {
 };
 
 const NOVIDADES_POR_VERSAO: Record<string, EntradaNovidades> = {
+  "4.12.2": {
+    ...NOVIDADES_4_12_0,
+    outrasMudancas: [
+      ...(NOVIDADES_4_12_0.outrasMudancas ?? []),
+      "Corrigido no conselho final: na tela \"Confirmar resultado final\", o bloco \"Mostrar os aprovados direto\" ficava por cima da lista de alunos e escondia os botões de alguns alunos. Agora a lista aparece inteira e a tela rola normalmente.",
+      "Novo relatório \"Resultado Final do Conselho\" (em Relatórios): lista os aprovados, aprovados pelo conselho, aprovados parcialmente e retidos do conselho final, já com as decisões confirmadas pela coordenação, separados por turma, ciclo ou período. No construtor de relatórios, \"Conselho final — Resultado final\" também aparece em \"de onde vem o valor\" e pode ser usado como filtro em lista.",
+    ],
+  },
   "4.12.1": {
     ...NOVIDADES_4_12_0,
     outrasMudancas: [

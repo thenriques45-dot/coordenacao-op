@@ -1010,6 +1010,77 @@ mod testes {
         assert!(opcoes["periodo"].permite_todos);
     }
 
+    /// "Resultado Final do Conselho": refaz no motor o cálculo da tela do
+    /// conselho final (5º conceito + decisões + confirmação da coordenação).
+    #[test]
+    fn conselho_final_resultado_segue_regras_da_tela() {
+        use super::super::embutidos::definicao_conselho_final_resultado;
+        let aluno = |nome: &str, ra: &str, n: i64, quintos: serde_json::Value| {
+            json!({ "nome": nome, "ativo": true, "matricula": ra, "numero_chamada": n,
+                    "medias": { "5C": quintos } })
+        };
+        let turmas = vec![
+            (
+                PathBuf::from("em.json"),
+                turma_fixture(json!({
+                    "codigo": "1ª Série A", "ano": 2026, "serie": "1ª Série", "periodo": "MANHA",
+                    "alunos": {
+                        "1": aluno("APROVADO DIRETO", "1", 1, json!({ "MATEMATICA": 7, "HISTORIA": 6 })),
+                        "2": aluno("PARCIAL", "2", 2, json!({ "MATEMATICA": 3, "HISTORIA": 6 })),
+                        "3": aluno("APC", "3", 3, json!({ "MATEMATICA": 4, "HISTORIA": 6 })),
+                        "4": aluno("RETIDO NA CONFIRMACAO", "4", 4, json!({ "MATEMATICA": 3, "HISTORIA": 6 })),
+                        "5": { "nome": "FALTA NOTA", "ativo": true, "matricula": "5", "numero_chamada": 5,
+                               "medias": { "4": { "HISTORIA": 6 }, "5C": { "MATEMATICA": 7 } } },
+                        "6": aluno("SEM FIM DE ANO", "6", 6, json!({})),
+                        "7": aluno("CINCO RETIDAS", "7", 7, json!({ "A": 1, "B": 1, "C": 1, "D": 1, "E": 1 })),
+                        "8": { "nome": "TRANSFERIDO", "ativo": false, "matricula": "8", "medias": { "5C": { "MATEMATICA": 2 } } }
+                    },
+                    "medias": {},
+                    "conselho_final": {
+                        "3": { "disciplinas": { "MATEMATICA": { "status": "apc", "quinto": 5 } } },
+                        "4": { "decisao": "reter", "decidido_sobre": "app" }
+                    }
+                })),
+            ),
+            (
+                PathBuf::from("ef.json"),
+                turma_fixture(json!({
+                    "codigo": "6º Ano A", "ano": 2026, "serie": "6º Ano", "periodo": "TARDE",
+                    "alunos": {
+                        "9": aluno("FUNDAMENTAL UMA RETIDA", "9", 1, json!({ "MATEMATICA": 3, "HISTORIA": 6 })),
+                        "10": aluno("FUNDAMENTAL MANTIDO", "10", 2, json!({ "MATEMATICA": 3 }))
+                    },
+                    "conselho_final": {
+                        "10": { "disciplinas": { "MATEMATICA": { "status": "apc", "quinto": 5 } } }
+                    }
+                })),
+            ),
+        ];
+        let definicao = definicao_conselho_final_resultado();
+        let gerar = |pares: &[(&str, &str)]| {
+            let informados = pares
+                .iter()
+                .map(|(id, valor)| (id.to_string(), ValorExpressao::Texto(valor.to_string())))
+                .collect::<BTreeMap<_, _>>();
+            let parametros = resolver_parametros(&definicao, &informados);
+            montar_secoes(&definicao, &turmas, "4", 5.0, &parametros).1
+        };
+
+        assert_eq!(gerar(&[]), 8, "todos com conselho final (sem fim de ano e inativo ficam de fora)");
+        assert_eq!(gerar(&[("resultado", "Aprovado")]), 1);
+        assert_eq!(gerar(&[("resultado", "Aprovado Parcialmente")]), 1);
+        assert_eq!(gerar(&[("resultado", "Aprovado pelo Conselho")]), 2);
+        assert_eq!(gerar(&[("resultado", "Retido")]), 2, "5 retidas + reter na confirmação");
+        assert_eq!(gerar(&[("resultado", "Precisa de decisão")]), 1, "fundamental com retida");
+        assert_eq!(gerar(&[("resultado", "Falta 5º conceito")]), 1);
+        assert_eq!(gerar(&[("ciclo", "Ensino Fundamental")]), 2);
+
+        let parametros = resolver_parametros(&definicao, &BTreeMap::new());
+        let opcoes = calcular_opcoes_parametros(&definicao, &turmas, "4", 5.0, &parametros);
+        assert!(opcoes["resultado"].permite_todos);
+        assert!(opcoes["resultado"].valores.contains(&"Aprovado Parcialmente".to_string()));
+    }
+
     /// "Top Alunos" (ex-Top 60) agora aceita um parâmetro `quantidade_top`
     /// que sobrepõe o `limite_por_grupo` fixo da definição — prova que
     /// `limite_efetivo` realmente lê o parâmetro passado na hora de gerar,
