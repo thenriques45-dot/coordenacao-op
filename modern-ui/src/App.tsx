@@ -604,7 +604,9 @@ const NOVIDADES_4_12_0: NovidadesVersao = {
       irPara: { rotulo: "Abrir Relatórios", tela: "relatorios" },
     },
   ],
-  outrasMudancas: [],
+  outrasMudancas: [
+    "Corrigido no conselho final: o botão \"Confirmar e gerar as atas\" ficava travado. Aluno que saiu da turma (sem nota do 4º bimestre nem 5º conceito) não trava mais o encerramento; \"Retido\" numa disciplina sem 5º conceito já conta como decisão; e a nota digitada numa disciplina que não veio no mapão do 5º conceito vale como o 5º conceito do professor (5 ou mais = Aprovado), sem virar \"Aprovado pelo Conselho\".",
+  ],
 };
 
 const NOVIDADES_4_11_0: NovidadesVersao = {
@@ -707,13 +709,6 @@ const NOVIDADES_4_9_0: NovidadesVersao = {
 };
 
 const NOVIDADES_POR_VERSAO: Record<string, EntradaNovidades> = {
-  "4.12.1": {
-    ...NOVIDADES_4_12_0,
-    outrasMudancas: [
-      ...(NOVIDADES_4_12_0.outrasMudancas ?? []),
-      "Corrigido no conselho final: o botão \"Confirmar e gerar as atas\" ficava travado. Aluno que saiu da turma (sem nota do 4º bimestre nem 5º conceito) não trava mais o encerramento; \"Retido\" numa disciplina sem 5º conceito já conta como decisão; e a nota digitada numa disciplina que não veio no mapão do 5º conceito vale como o 5º conceito do professor (5 ou mais = Aprovado), sem virar \"Aprovado pelo Conselho\".",
-    ],
-  },
   "4.12.0": NOVIDADES_4_12_0,
   "4.11.1": {
     ...NOVIDADES_4_11_0,

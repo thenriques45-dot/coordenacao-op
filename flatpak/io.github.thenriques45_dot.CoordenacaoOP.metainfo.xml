@@ -72,18 +72,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
-    <release version="4.12.1" date="2026-12-14">
-      <description>
-        <ul>
-          <li>Fixed the final council finish button staying locked by students who left the class and by subjects without a final grade from the state system</li>
-        </ul>
-      </description>
-    </release>
     <release version="4.12.0" date="2026-12-14">
       <description>
         <ul>
           <li>The absence-risk notice now names the students and can create a Kanban task with their names</li>
           <li>Report builder: filter values are picked from a list of existing values, Yes/No or a number</li>
+          <li>Fixed the final council finish button staying locked by students who left the class and by subjects without a final grade from the state system</li>
         </ul>
       </description>
     </release>
