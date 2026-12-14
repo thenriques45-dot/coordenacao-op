@@ -1,5 +1,16 @@
 # Changelog
 
+## v4.12.0 - Alunos em risco por faltas e filtros de relatório em lista
+
+### Central de avisos
+- **O aviso de risco de reprovação por faltas diz quem são os alunos:** "N alunos entraram em risco por faltas", com os nomes por turma e a presença anual do Aluno Presente. A comparação passa a ser por nome (quem entrou na lista desde a última verificação), não só pela contagem por turma.
+- **"Ver alunos" e "Criar tarefa no Kanban"** nos avisos de risco por faltas e de possível NCOM. A tarefa entra na primeira coluna, com prioridade alta, prazo em 7 dias, etiqueta "Frequência", as turmas como vínculo e os nomes na descrição (por isso aparece também na tela do aluno e da turma). Depois de criada, o botão vira "Abrir tarefa no Kanban".
+- Avisos antigos de risco por faltas, que não guardavam nomes, mostram quem está em risco agora segundo a última verificação.
+
+### Relatórios
+- **Construtor de relatórios, condições:** o valor segue o tipo do campo. Campos de texto (turma, série, período, indicação do pré-conselho, nível da AvD...) mostram uma lista com os valores que existem nos dados, com "Outro (digitar)..."; campos verdadeiro/falso mostram Sim/Não; notas e frequência, caixa de número. Trocar o campo limpa o valor antigo.
+- **"Escolher na hora de gerar"** direto na condição, e **"+ Filtro para escolher numa lista na hora de gerar"** no bloco Parâmetros: o filtro vira uma lista com "Todos" na tela de gerar. "Tornar parâmetro" usa o tipo do campo.
+
 ## v4.11.1 - Diagnóstico volta a imprimir
 
 ### Correções
