@@ -154,6 +154,10 @@
   padding: 18px 28px 28px;
   width: 100%;
 }
+/* A janela rola inteira: os blocos não podem encolher (no flex em coluna eles
+   encolhiam para caber na altura da tela e a lista de alunos vazava por baixo
+   do bloco "Mostrar os aprovados direto"). */
+.cf-confirmacao > * { flex-shrink: 0; }
 .cf-conf-topo { align-items: center; display: flex; justify-content: space-between; gap: 12px; }
 .cf-conf-topo h2 { margin: 2px 0 0; }
 .cf-conf-botoes { display: flex; gap: 10px; }

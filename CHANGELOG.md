@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.12.1 - Tela de confirmação do conselho final sem sobreposição
+
+### Correções
+- **"Confirmar resultado final" (conselho final)**: em turmas com muitos alunos a confirmar, o bloco "Mostrar os aprovados direto" ficava por cima da lista e escondia os botões "Manter"/"Reter" de alguns alunos, e sem confirmar esses alunos o botão "Confirmar e gerar as atas" não liberava. Os blocos da tela não encolhem mais para caber na altura da janela; a tela rola inteira.
+
 ## v4.12.0 - Alunos em risco por faltas e filtros de relatório em lista
 
 ### Central de avisos

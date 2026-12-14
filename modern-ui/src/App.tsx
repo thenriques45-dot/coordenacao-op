@@ -709,6 +709,13 @@ const NOVIDADES_4_9_0: NovidadesVersao = {
 };
 
 const NOVIDADES_POR_VERSAO: Record<string, EntradaNovidades> = {
+  "4.12.1": {
+    ...NOVIDADES_4_12_0,
+    outrasMudancas: [
+      ...(NOVIDADES_4_12_0.outrasMudancas ?? []),
+      "Corrigido no conselho final: na tela \"Confirmar resultado final\", o bloco \"Mostrar os aprovados direto\" ficava por cima da lista de alunos e escondia os botões de alguns alunos. Agora a lista aparece inteira e a tela rola normalmente.",
+    ],
+  },
   "4.12.0": NOVIDADES_4_12_0,
   "4.11.1": {
     ...NOVIDADES_4_11_0,
