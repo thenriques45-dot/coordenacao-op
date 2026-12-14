@@ -259,6 +259,15 @@ pub(crate) fn listar_opcoes_parametros_relatorio(
     super::executor::opcoes_parametros(&input.definicao, &input.bimestre, &input.parametros)
 }
 
+/// Valores encontrados nos dados para cada condição de filtro de texto do
+/// construtor (chave "seção:condição"), para escolher numa lista.
+#[tauri::command(async)]
+pub(crate) fn listar_valores_filtros_relatorio(
+    input: PreVisualizarRelatorioInput,
+) -> Result<BTreeMap<String, Vec<String>>, String> {
+    super::executor::valores_filtros(&input.definicao, &input.bimestre, &input.parametros)
+}
+
 #[tauri::command(async)]
 pub(crate) fn salvar_definicao_relatorio(definicao: ReportDefinition) -> Result<(), String> {
     if definicao.embutido {

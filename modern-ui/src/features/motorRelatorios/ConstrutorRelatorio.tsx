@@ -39,6 +39,7 @@ import { invokeApp } from "../appBridge";
 import { ListaOrdenavel } from "../ListaOrdenavel";
 import { CampoParametro, type OpcoesParametro } from "./CampoParametro";
 import { EditorExpressao } from "./EditorExpressao";
+import { ValorFiltro, valorInicialParaCampo } from "./ValorFiltro";
 import {
   Alinhamento,
   BlocoRelatorio,
@@ -356,6 +357,7 @@ export function ConstrutorRelatorio({
   const [erro, setErro] = useState("");
   const [rascunhoSalvoEm, setRascunhoSalvoEm] = useState<string | null>(null);
   const [opcoesParametros, setOpcoesParametros] = useState<Record<string, OpcoesParametro>>({});
+  const [valoresFiltros, setValoresFiltros] = useState<Record<string, string[]>>({});
   const [loginGithub, setLoginGithub] = useState<string | null>(null);
   const [publicacao, setPublicacao] = useState<EstadoPublicacao>({ fase: "inativo" });
 
@@ -409,6 +411,32 @@ export function ConstrutorRelatorio({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chaveOpcoes, bimestrePreview]);
+
+  // Listas suspensas do valor de cada condição de filtro ("seção:condição"):
+  // só dependem de qual campo cada condição olha e de quais turmas entram.
+  const chaveValoresFiltros = JSON.stringify([
+    definicao.fonte,
+    definicao.secoes.map((s) => [s.fonte_linhas, s.filtros.condicoes.map((c) => c.campo)]),
+  ]);
+  useEffect(() => {
+    if (!definicao.secoes.some((s) => s.filtros.condicoes.length > 0)) {
+      setValoresFiltros({});
+      return;
+    }
+    let ativo = true;
+    const temporizador = setTimeout(() => {
+      invokeApp<Record<string, string[]>>("listar_valores_filtros_relatorio", {
+        input: { definicao, bimestre: bimestrePreview, parametros: {} },
+      })
+        .then((valores) => ativo && setValoresFiltros(valores))
+        .catch(() => ativo && setValoresFiltros({}));
+    }, 400);
+    return () => {
+      ativo = false;
+      clearTimeout(temporizador);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveValoresFiltros, bimestrePreview]);
 
   const editavel = definicao.blocos.length > 0;
   const seriesConhecidas = Array.from(new Set(turmas.map((t) => t.serie).filter((s): s is string => !!s))).sort();
@@ -638,11 +666,16 @@ export function ConstrutorRelatorio({
       const idParametro = idLocal("parametro");
       const campoNo = condicao.campo;
       const campoInfo = campoNo.tipo === "campo" ? campos.find((c) => c.id === campoNo.campo_id) : undefined;
+      // O tipo vem do campo comparado (nota/frequência = número), não do
+      // valor digitado — uma condição nova nasce com texto vazio.
+      const numerico =
+        campoInfo?.tipo === "numero" || campoInfo?.tipo === "percentual" || (!campoInfo && valorAtual.tipo === "numero");
+      const textoAtual = valorExpressaoParaTexto(valorAtual);
       const novoParametro: DefinicaoParametro = {
         id: idParametro,
         rotulo: campoInfo?.rotulo ?? "Novo parâmetro",
-        tipo: valorAtual.tipo === "numero" ? "numero" : "texto",
-        valor_padrao: valorAtual,
+        tipo: numerico ? "numero" : "texto",
+        valor_padrao: numerico ? { tipo: "numero", valor: Number(textoAtual) || 0 } : { tipo: "texto", valor: textoAtual },
       };
 
       return {
@@ -702,6 +735,37 @@ export function ConstrutorRelatorio({
   }
 
   // ── Parâmetros de execução (bloco "Parâmetros") ──
+
+  // Atalho do bloco Parâmetros: cria de uma vez a condição "campo = valor
+  // escolhido na hora de gerar" e o parâmetro de texto dela, começando em
+  // "Todos" — a lista de opções vem dos dados (listar_opcoes_parametros_relatorio).
+  function adicionarFiltroEscolhivel(indiceSecao: number, campoId: string) {
+    const campoInfo = campos.find((c) => c.id === campoId);
+    if (!campoInfo) return;
+    setDefinicao((atual) => {
+      const secaoAtual = atual.secoes[indiceSecao];
+      if (!secaoAtual) return atual;
+      const idParametro = idLocal("parametro");
+      const novoParametro: DefinicaoParametro = {
+        id: idParametro,
+        rotulo: campoInfo.rotulo,
+        tipo: "texto",
+        valor_padrao: { tipo: "texto", valor: "" },
+      };
+      const novaCondicao: FiltroCondicao = {
+        campo: { tipo: "campo", campo_id: campoId, parametro: null },
+        operador: "igual",
+        valor: { tipo: "parametro", id: idParametro },
+      };
+      return {
+        ...atual,
+        parametros: [...atual.parametros, novoParametro],
+        secoes: atual.secoes.map((s, i) =>
+          i !== indiceSecao ? s : { ...s, filtros: { ...s.filtros, condicoes: [...s.filtros.condicoes, novaCondicao] } }
+        ),
+      };
+    });
+  }
 
   function adicionarParametro() {
     const novo: DefinicaoParametro = { id: idLocal("parametro"), rotulo: "Novo parâmetro", tipo: "numero", valor_padrao: { tipo: "numero", valor: 0 } };
@@ -1153,6 +1217,8 @@ export function ConstrutorRelatorio({
                 tornarFiltroParametro={tornarFiltroParametro}
                 desvincularFiltro={desvincularFiltro}
                 reordenarParametros={reordenarParametros}
+                adicionarFiltroEscolhivel={adicionarFiltroEscolhivel}
+                valoresFiltros={valoresFiltros}
               />
             )}
           </aside>
@@ -1298,6 +1364,8 @@ function InspetorBloco({
   tornarFiltroParametro,
   desvincularFiltro,
   reordenarParametros,
+  adicionarFiltroEscolhivel,
+  valoresFiltros,
 }: {
   bloco: BlocoRelatorio;
   definicao: ReportDefinition;
@@ -1328,6 +1396,8 @@ function InspetorBloco({
   tornarFiltroParametro: (indiceSecao: number, indiceFiltro: number) => void;
   desvincularFiltro: (indiceSecao: number, indiceFiltro: number) => void;
   reordenarParametros: (nova: DefinicaoParametro[]) => void;
+  adicionarFiltroEscolhivel: (indiceSecao: number, campoId: string) => void;
+  valoresFiltros: Record<string, string[]>;
 }) {
   const Icone = iconeParaTipo(bloco.tipo);
 
@@ -1549,8 +1619,10 @@ function InspetorBloco({
         {bloco.tipo === "parametros" && (
           <>
             <p className="cb-ajuda">
-              Campos que a pessoa preenche antes de gerar — como o bimestre já faz. Escolha abaixo onde cada um se
-              aplica, sem precisar ir até o filtro.
+              Campos que a pessoa escolhe antes de gerar — como o bimestre já faz. Para um filtro novo, escolha o
+              campo em "+ Filtro para escolher numa lista": na hora de gerar aparece uma lista com os valores que
+              existem nos seus dados (com a opção "Todos"). Filtros que já existem na tabela também podem virar
+              escolha com "Tornar parâmetro".
             </p>
 
             {definicao.secoes.map((secao, indiceSecao) => {
@@ -1561,7 +1633,8 @@ function InspetorBloco({
                     condicao.campo.tipo === "campo" && (condicao.valor?.tipo === "literal" || condicao.valor?.tipo === "parametro")
                 );
               const temLimite = secao.agrupamento.limite_por_grupo != null;
-              if (filtrosElegiveis.length === 0 && !temLimite) return null;
+              // Só tabelas "por aluno" (as que o construtor monta) ganham o atalho.
+              if (secao.fonte_linhas.tipo !== "por_aluno" && filtrosElegiveis.length === 0 && !temLimite) return null;
 
               const tituloSecao = secao.titulo?.trim() || `Tabela ${indiceSecao + 1}`;
 
@@ -1635,6 +1708,25 @@ function InspetorBloco({
                       Quantidade de linhas ({secao.agrupamento.limite_por_grupo}) editável na hora de gerar
                     </label>
                   )}
+
+                  {secao.fonte_linhas.tipo === "por_aluno" && (
+                    <label className="cb-campo">
+                      + Filtro para escolher numa lista na hora de gerar
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          if (e.target.value) adicionarFiltroEscolhivel(indiceSecao, e.target.value);
+                        }}
+                      >
+                        <option value="">Escolha o campo (turma, série, período, nível da AvD...)</option>
+                        {campos
+                          .filter((c) => c.tipo === "texto" && !c.requer_parametro)
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>{c.rotulo}</option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
                 </div>
               );
             })}
@@ -1703,6 +1795,9 @@ function InspetorBloco({
             mudarOrdenacao={mudarOrdenacao}
             removerOrdenacao={removerOrdenacao}
             alternarLimiteEditavel={alternarLimiteEditavel}
+            valoresFiltros={valoresFiltros}
+            tornarFiltroParametro={tornarFiltroParametro}
+            desvincularFiltro={desvincularFiltro}
           />
         )}
       </div>
@@ -1732,6 +1827,9 @@ function InspetorTabela({
   mudarOrdenacao,
   removerOrdenacao,
   alternarLimiteEditavel,
+  valoresFiltros,
+  tornarFiltroParametro,
+  desvincularFiltro,
 }: {
   indiceSecao: number;
   secao: SecaoRelatorio;
@@ -1754,6 +1852,9 @@ function InspetorTabela({
   mudarOrdenacao: (indiceSecao: number, indice: number, mudanca: Partial<OrdenacaoRelatorio>) => void;
   removerOrdenacao: (indiceSecao: number, indice: number) => void;
   alternarLimiteEditavel: (indiceSecao: number) => void;
+  valoresFiltros: Record<string, string[]>;
+  tornarFiltroParametro: (indiceSecao: number, indiceFiltro: number) => void;
+  desvincularFiltro: (indiceSecao: number, indiceFiltro: number) => void;
 }) {
   const [colunaExpandidaId, setColunaExpandidaId] = useState<string | null>(null);
   const totalColunasAnterior = useRef(secao?.colunas.length ?? 0);
@@ -1874,7 +1975,27 @@ function InspetorTabela({
           renderItem={(item) => (
             <div className="cb-condicao">
               <strong className="cb-condicao-prefixo">{item.indice === 0 ? "Se" : "e"}</strong>
-              <EditorExpressao no={item.condicao.campo} onMudar={(novo) => mudarFiltro(indiceSecao, item.indice, { campo: novo })} campos={campos} parametros={parametros} disciplinas={disciplinas} />
+              <EditorExpressao
+                no={item.condicao.campo}
+                onMudar={(novo) => {
+                  const anterior = item.condicao.campo;
+                  const trocouCampo =
+                    novo.tipo === "campo" && (anterior.tipo !== "campo" || anterior.campo_id !== novo.campo_id);
+                  // Campo novo, valor novo: o valor antigo ("1ª Série A") raramente
+                  // serve pro campo novo (uma nota, um Sim/Não).
+                  if (trocouCampo && item.condicao.valor?.tipo !== "parametro") {
+                    mudarFiltro(indiceSecao, item.indice, {
+                      campo: novo,
+                      valor: valorInicialParaCampo(campos.find((c) => c.id === novo.campo_id)),
+                    });
+                  } else {
+                    mudarFiltro(indiceSecao, item.indice, { campo: novo });
+                  }
+                }}
+                campos={campos}
+                parametros={parametros}
+                disciplinas={disciplinas}
+              />
               <div className="editor-expressao-linha">
                 <select value={item.condicao.operador} onChange={(e) => mudarFiltro(indiceSecao, item.indice, { operador: e.target.value as OperadorFiltro })}>
                   {Object.entries(ROTULOS_OPERADOR_FILTRO).map(([valor, rotulo]) => (
@@ -1883,12 +2004,19 @@ function InspetorTabela({
                 </select>
               </div>
               {item.condicao.operador !== "vazio" && item.condicao.operador !== "nao_vazio" && (
-                <EditorExpressao
-                  no={item.condicao.valor ?? { tipo: "literal", valor: { tipo: "texto", valor: "" } }}
-                  onMudar={(novo) => mudarFiltro(indiceSecao, item.indice, { valor: novo })}
+                <ValorFiltro
+                  key={JSON.stringify(item.condicao.campo)}
+                  condicao={item.condicao}
                   campos={campos}
                   parametros={parametros}
                   disciplinas={disciplinas}
+                  valoresDados={valoresFiltros[`${indiceSecao}:${item.indice}`] ?? []}
+                  onMudar={(novo) => mudarFiltro(indiceSecao, item.indice, { valor: novo })}
+                  onEscolherAoGerar={() => {
+                    if (!item.condicao.valor) mudarFiltro(indiceSecao, item.indice, { valor: { tipo: "literal", valor: { tipo: "texto", valor: "" } } });
+                    tornarFiltroParametro(indiceSecao, item.indice);
+                  }}
+                  onUsarValorFixo={() => desvincularFiltro(indiceSecao, item.indice)}
                 />
               )}
               <button type="button" className="editor-expressao-remover" onClick={() => removerFiltro(indiceSecao, item.indice)}>× Remover condição</button>
