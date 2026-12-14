@@ -399,6 +399,92 @@ fn calcular_opcoes_parametros(
     resultado
 }
 
+/// Acima disso o campo é "aberto demais" (nome do aluno, RA, telefone) e a
+/// condição continua com o campo de texto livre no construtor.
+const LIMITE_VALORES_FILTRO: usize = 150;
+
+/// Valores que o campo de cada condição de filtro (campo de texto) tem nos
+/// dados de hoje, para o construtor oferecer uma lista suspensa em vez de
+/// obrigar a digitar "1ª Série A" ou "Retido" exatamente como está gravado.
+/// Chave: "índice da seção:índice da condição".
+pub(crate) fn valores_filtros(
+    definicao: &ReportDefinition,
+    bimestre: &str,
+    parametros_entrada: &BTreeMap<String, ValorExpressao>,
+) -> Result<BTreeMap<String, Vec<String>>, String> {
+    let _dados = travar_dados();
+    let bimestre = normalizar_bimestre(bimestre);
+    let nota_minima = obter_nota_minima_configurada();
+    let turmas = carregar_turmas_com_caminho()?;
+    let parametros = resolver_parametros(definicao, parametros_entrada);
+    Ok(calcular_valores_filtros(definicao, &turmas, &bimestre, nota_minima, &parametros))
+}
+
+fn campo_de_texto(no: &super::expressoes::ExpressaoNo) -> bool {
+    use super::campos::{buscar_campo, TipoCampo};
+    use super::expressoes::ExpressaoNo;
+    match no {
+        ExpressaoNo::Campo { campo_id, .. } => {
+            buscar_campo(campo_id).is_some_and(|campo| matches!(campo.tipo, TipoCampo::Texto))
+        }
+        _ => false,
+    }
+}
+
+fn calcular_valores_filtros(
+    definicao: &ReportDefinition,
+    turmas: &[(PathBuf, TurmaArquivo)],
+    bimestre: &str,
+    nota_minima: f64,
+    parametros: &BTreeMap<String, ValorExpressao>,
+) -> BTreeMap<String, Vec<String>> {
+    let mut resultado = BTreeMap::new();
+    for (indice_secao, secao) in definicao.secoes.iter().enumerate() {
+        let alvos: Vec<(usize, &super::expressoes::ExpressaoNo)> = secao
+            .filtros
+            .condicoes
+            .iter()
+            .enumerate()
+            .filter(|(_, condicao)| campo_de_texto(&condicao.campo))
+            .map(|(indice, condicao)| (indice, &condicao.campo))
+            .collect();
+        if alvos.is_empty() {
+            continue;
+        }
+        let mut listas: Vec<Vec<String>> = vec![Vec::new(); alvos.len()];
+        let mut abertos_demais = vec![false; alvos.len()];
+        percorrer_contextos(secao, turmas, &definicao.fonte, bimestre, nota_minima, parametros, |contexto| {
+            for (posicao, (_, campo)) in alvos.iter().enumerate() {
+                if abertos_demais[posicao] {
+                    continue;
+                }
+                let valor = avaliar(campo, contexto);
+                if valor.eh_nulo_ou_vazio() {
+                    continue;
+                }
+                let texto = valor.como_texto().trim().to_string();
+                if texto.is_empty() || listas[posicao].contains(&texto) {
+                    continue;
+                }
+                listas[posicao].push(texto);
+                if listas[posicao].len() > LIMITE_VALORES_FILTRO {
+                    abertos_demais[posicao] = true;
+                    listas[posicao].clear();
+                }
+            }
+        });
+        for (posicao, (indice_condicao, _)) in alvos.iter().enumerate() {
+            let mut valores = std::mem::take(&mut listas[posicao]);
+            if abertos_demais[posicao] || valores.is_empty() {
+                continue;
+            }
+            valores.sort_by(|a, b| chave_ordem_opcao(a).cmp(&chave_ordem_opcao(b)));
+            resultado.insert(format!("{indice_secao}:{indice_condicao}"), valores);
+        }
+    }
+    resultado
+}
+
 /// Níveis da AvD na ordem do mais baixo ao mais alto; o resto em ordem
 /// alfabética sem acento/caixa ("1ª Série" antes de "2ª Série").
 fn chave_ordem_opcao(valor: &str) -> (usize, String) {
@@ -820,6 +906,30 @@ mod testes {
         let opcoes = calcular_opcoes_parametros(&embutido, &turmas, "3", 5.0, &parametros);
         assert_eq!(opcoes["prioridade_componente"].valores, ["Matemática", "Língua Portuguesa"]);
         assert!(!opcoes["avd_niveis_filtro"].permite_todos);
+    }
+
+    #[test]
+    fn valores_dos_filtros_de_texto_vem_dos_dados() {
+        let turmas = turmas_serie_e_nivel();
+        let mut definicao = definicao_serie_e_nivel_por_parametro();
+        // Condição de número e de nome (aberto, mas aqui só 5 alunos): número fica de fora.
+        definicao.secoes[0].filtros.condicoes.push(FiltroCondicao {
+            campo: campo("aluno_numero_chamada"),
+            operador: Operador::Igual,
+            valor: None,
+        });
+        definicao.secoes[0].filtros.condicoes.push(FiltroCondicao {
+            campo: campo("turma_codigo"),
+            operador: Operador::Igual,
+            valor: None,
+        });
+        let parametros = resolver_parametros(&definicao, &BTreeMap::new());
+        let valores = calcular_valores_filtros(&definicao, &turmas, "3", 5.0, &parametros);
+
+        assert_eq!(valores["0:0"], ["1ª Série", "2ª Série"]);
+        assert_eq!(valores["0:1"], ["Abaixo do Básico", "Básico", "Avançado"]);
+        assert!(!valores.contains_key("0:2"));
+        assert_eq!(valores["0:3"], ["1ª Série A", "2ª Série A"]);
     }
 
     #[test]

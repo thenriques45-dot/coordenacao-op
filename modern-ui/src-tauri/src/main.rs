@@ -388,6 +388,7 @@ fn main() {
             motor_relatorios::executar_relatorio_generico,
             motor_relatorios::pre_visualizar_relatorio,
             motor_relatorios::listar_opcoes_parametros_relatorio,
+            motor_relatorios::listar_valores_filtros_relatorio,
             motor_relatorios::validar_definicao_relatorio,
             motor_relatorios::salvar_definicao_relatorio,
             motor_relatorios::excluir_definicao_relatorio,

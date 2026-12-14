@@ -10415,6 +10415,16 @@ th:nth-child(3) {
   font-weight: 700;
   color: var(--text-nav);
 }
+.cb-valor-filtro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cb-valor-filtro-gerar {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-nav);
+}
 
 .cb-ordenacao-item {
   display: flex;
