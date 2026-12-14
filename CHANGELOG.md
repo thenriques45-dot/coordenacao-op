@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.12.1 - Conselho final encerra com as notas digitadas
+
+### Correções
+- **"Confirmar e gerar as atas" travado no conselho final**: aluno que saiu da turma sem a marcação de inativo (sem nota do 4º bimestre e sem 5º conceito em nenhuma disciplina) aparecia como "Sem 5º conceito" e travava o encerramento. Agora ele fica fora do conselho final, com um aviso na ficha.
+- **Decisão sem nota**: marcar "Retido" numa disciplina que não veio no mapão do 5º conceito deixava a disciplina pendente até alguém digitar uma nota. A decisão do conselho já basta.
+- **Nota digitada em disciplina sem 5º conceito no mapão** (ex.: Arte, Ciências, Projeto de Vida, Redação e Leitura quando o professor ainda não fechou na SED): a nota digitada vale como o 5º conceito do professor (5 ou mais = Aprovado, abaixo de 5 = Retido) em vez de virar "Aprovado pelo Conselho", e continua no relatório dos professores para ser lançada na SED.
+
 ## v4.12.0 - Alunos em risco por faltas e filtros de relatório em lista
 
 ### Central de avisos

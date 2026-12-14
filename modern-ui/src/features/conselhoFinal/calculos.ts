@@ -3,7 +3,12 @@
 //
 // - Cada disciplina recebe Aprovado (ap), Aprovado pelo Conselho (apc) ou
 //   Retido (rt). Sem decisão salva, vale o 5º conceito: 5 ou mais = ap,
-//   abaixo de 5 = rt, sem nota = pendente (bloqueia o encerramento).
+//   abaixo de 5 = rt. Sem nota e sem decisão = pendente (bloqueia o
+//   encerramento). Uma decisão do conselho vale mesmo sem nota (ex.: retido
+//   numa disciplina que não veio no mapão do 5º conceito).
+// - Aluno sem nota do 4º bimestre e sem 5º conceito em nenhuma disciplina já
+//   não está na turma no fim do ano (transferido/remanejado sem marcação) e
+//   fica fora do conselho final.
 // - Retido em 5 ou mais disciplinas = Retido.
 // - Ensino médio com 1 a 3 retidas, nenhuma de expansão = Aprovado
 //   Parcialmente (vale mesmo com disciplinas aprovadas pelo conselho).
@@ -259,7 +264,7 @@ export function calcularAluno(
     .sort((a, b) => Number(a.expansao) - Number(b.expansao) || a.disciplina.nome.localeCompare(b.disciplina.nome, "pt-BR"));
   const retidas = disciplinas.filter((l) => l.status === "rt");
   const aprovadasConselho = disciplinas.filter((l) => l.status === "apc");
-  const pendentes = disciplinas.filter((l) => l.status === null || l.quinto === null);
+  const pendentes = disciplinas.filter((l) => l.status === null);
   const { calculado, motivo } = calcularResultado(retidas, aprovadasConselho.length, pendentes.length, ensinoMedio);
   const frequenciaAno = frequenciaDoAno(aluno, disciplinas);
 
@@ -301,6 +306,15 @@ export function calcularAluno(
   };
 }
 
+/** O aluno tem alguma nota do fim do ano: 4º bimestre (mapão ou conselho),
+ *  5º conceito do mapão ou algo já decidido no conselho final. */
+export function alunoNoFimDoAno(aluno: AlunoCf, registro: RegistroAlunoCf | undefined) {
+  if (registro && Object.keys(registro.disciplinas ?? {}).length) return true;
+  return aluno.disciplinas.some(
+    (d) => finito(d.mediaOriginal) || finito(d.mediaConselho) || finito(d.quintoConceito),
+  );
+}
+
 export function montarSituacoes(
   alunos: AlunoCf[],
   dados: DadosConselhoFinal,
@@ -309,6 +323,7 @@ export function montarSituacoes(
 ) {
   return alunos
     .filter((aluno) => aluno.ativo !== false)
+    .filter((aluno) => alunoNoFimDoAno(aluno, dados.alunos?.[chaveAluno(aluno)]))
     .map((aluno) => calcularAluno(aluno, dados.alunos?.[chaveAluno(aluno)] ?? {}, ensinoMedio, expansao))
     .sort((a, b) => a.aluno.chamada - b.aluno.chamada || a.aluno.nome.localeCompare(b.aluno.nome, "pt-BR"));
 }
@@ -318,13 +333,17 @@ export function montarSituacoes(
 // ---------------------------------------------------------------------------
 
 /**
- * Novo 5º conceito digitado: 5 ou mais vira "Aprovado pelo Conselho" (o
- * conselho pode trocar para "Aprovado"); abaixo de 5 vira "Retido". Voltar
- * para a nota do mapão desfaz a alteração.
+ * Novo 5º conceito digitado. Mudando a nota do mapão: 5 ou mais vira
+ * "Aprovado pelo Conselho" (o conselho pode trocar para "Aprovado"); abaixo
+ * de 5 vira "Retido". Disciplina que não veio no mapão do 5º conceito: a nota
+ * digitada é o 5º conceito do professor, então vale como se viesse do mapão
+ * (5 ou mais = Aprovado, abaixo de 5 = Retido). Voltar para a nota do mapão
+ * desfaz a alteração.
  */
 export function aplicarNovoQuinto(linha: LinhaDisciplinaCf, nota: number | null): RegistroDisciplinaCf {
   if (nota === null) return { status: null, quinto: null };
-  const igualMapao = linha.quintoMapao !== null && Math.abs(nota - linha.quintoMapao) < 0.001;
+  if (linha.quintoMapao === null) return { quinto: nota, status: null };
+  const igualMapao = Math.abs(nota - linha.quintoMapao) < 0.001;
   if (igualMapao) return { status: null, quinto: null };
   return { quinto: nota, status: nota >= NOTA_MINIMA ? "apc" : "rt" };
 }

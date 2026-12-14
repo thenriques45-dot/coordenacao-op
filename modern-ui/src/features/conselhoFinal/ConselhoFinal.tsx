@@ -283,7 +283,7 @@ export function PainelConselhoFinal({
         <SeloResultado valor={situacao.calculado} />
         <div>
           {situacao.calculado === "pendente" ? (
-            <>Falta o 5º conceito ou a decisão em: <b>{situacao.pendentes.map((l) => l.disciplina.nome).join(", ")}</b>. Sem isso o conselho final não pode ser encerrado.</>
+            <>Falta o 5º conceito (ou a decisão do conselho) em: <b>{situacao.pendentes.map((l) => l.disciplina.nome).join(", ")}</b>. Sem isso o conselho final não pode ser encerrado.</>
           ) : situacao.calculado === "decidir" ? (
             <>Sem resultado possível: <b>{textoBanner(situacao)}</b>. {situacao.motivoDecidir} A coordenação decide entre retornar ao conselho ou reter o aluno.</>
           ) : situacao.calculado === "rt" ? (
@@ -310,7 +310,7 @@ export function PainelConselhoFinal({
           </thead>
           <tbody>
             {situacao.disciplinas.map((linha) => (
-              <tr key={linha.disciplina.nome} className={linha.status === null || linha.quinto === null ? "cf-linha-pendente" : ""}>
+              <tr key={linha.disciplina.nome} className={linha.status === null ? "cf-linha-pendente" : ""}>
                 <td>
                   <strong>{linha.disciplina.nome}</strong>
                   {linha.expansao && <span className="cf-tag-exp">expansão</span>}
@@ -465,7 +465,7 @@ export function ModalConfirmarRetencao({
 function resumoDisciplinas(situacao: SituacaoAlunoCf) {
   const nomes = (lista: LinhaDisciplinaCf[]) => lista.map((l) => l.disciplina.nome).join(", ");
   if (situacao.calculado === "pendente") {
-    return `Sem 5º conceito ou sem decisão: ${nomes(situacao.pendentes)}`;
+    return `Sem 5º conceito e sem decisão: ${nomes(situacao.pendentes)}`;
   }
   const partes: string[] = [];
   if (situacao.aprovadasConselho.length) partes.push(`Aprovado pelo conselho em ${situacao.aprovadasConselho.length}: ${nomes(situacao.aprovadasConselho)}`);
@@ -586,7 +586,7 @@ export function ConfirmacaoResultadoFinal({
           <div className="cf-bloqueio">
             <b>Não dá para encerrar ainda.</b>{" "}
             {pendentes.map((s) => `${s.aluno.nome} (${s.pendentes.map((l) => l.disciplina.nome).join(", ")})`).join("; ")}{" "}
-            {pendentes.length === 1 ? "está" : "estão"} sem 5º conceito ou sem decisão. O conselho precisa dar uma nota e um status.
+            {pendentes.length === 1 ? "está" : "estão"} sem 5º conceito e sem decisão. Abra o aluno no conselho e digite a nota ou escolha Aprovado, Ap. Conselho ou Retido.
           </div>
         )}
 
