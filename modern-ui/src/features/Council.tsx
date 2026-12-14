@@ -1092,6 +1092,11 @@ export function Council({
             <div className="data-warning neutral">{cf.erro || "Carregando o conselho final."}</div>
           ) : (
             <>
+          {conselhoFinal && (
+            <div className="data-warning neutral">
+              Este aluno não tem nota do 4º bimestre nem 5º conceito em nenhuma disciplina (provavelmente foi transferido ou remanejado). Ele fica fora do conselho final e não trava o encerramento.
+            </div>
+          )}
           <section className="summary-grid compact">
             <article>
               <span>Frequência mapão</span>

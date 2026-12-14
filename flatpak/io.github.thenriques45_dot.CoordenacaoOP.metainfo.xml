@@ -77,6 +77,7 @@
         <ul>
           <li>The absence-risk notice now names the students and can create a Kanban task with their names</li>
           <li>Report builder: filter values are picked from a list of existing values, Yes/No or a number</li>
+          <li>Fixed the final council finish button staying locked by students who left the class and by subjects without a final grade from the state system</li>
         </ul>
       </description>
     </release>

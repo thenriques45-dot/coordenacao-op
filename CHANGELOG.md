@@ -11,6 +11,11 @@
 - **Construtor de relatórios, condições:** o valor segue o tipo do campo. Campos de texto (turma, série, período, indicação do pré-conselho, nível da AvD...) mostram uma lista com os valores que existem nos dados, com "Outro (digitar)..."; campos verdadeiro/falso mostram Sim/Não; notas e frequência, caixa de número. Trocar o campo limpa o valor antigo.
 - **"Escolher na hora de gerar"** direto na condição, e **"+ Filtro para escolher numa lista na hora de gerar"** no bloco Parâmetros: o filtro vira uma lista com "Todos" na tela de gerar. "Tornar parâmetro" usa o tipo do campo.
 
+### Conselho final (correções)
+- **"Confirmar e gerar as atas" travado no conselho final**: aluno que saiu da turma sem a marcação de inativo (sem nota do 4º bimestre e sem 5º conceito em nenhuma disciplina) aparecia como "Sem 5º conceito" e travava o encerramento. Agora ele fica fora do conselho final, com um aviso na ficha.
+- **Decisão sem nota**: marcar "Retido" numa disciplina que não veio no mapão do 5º conceito deixava a disciplina pendente até alguém digitar uma nota. A decisão do conselho já basta.
+- **Nota digitada em disciplina sem 5º conceito no mapão** (ex.: Arte, Ciências, Projeto de Vida, Redação e Leitura quando o professor ainda não fechou na SED): a nota digitada vale como o 5º conceito do professor (5 ou mais = Aprovado, abaixo de 5 = Retido) em vez de virar "Aprovado pelo Conselho", e continua no relatório dos professores para ser lançada na SED.
+
 ## v4.11.1 - Diagnóstico volta a imprimir
 
 ### Correções
