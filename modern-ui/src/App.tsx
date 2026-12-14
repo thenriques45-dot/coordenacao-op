@@ -580,6 +580,33 @@ const NOVIDADES_4_10_0: NovidadesVersao = {
   outrasMudancas: [],
 };
 
+const NOVIDADES_4_12_0: NovidadesVersao = {
+  paginas: [
+    {
+      area: "Sino da barra lateral",
+      titulo: "Quem são os alunos em risco por faltas",
+      corpo:
+        "O aviso de risco de reprovação por faltas agora diz quem entrou em risco, turma por turma, com a presença anual do Aluno Presente. Em \"Ver alunos\", a lista completa; em \"Criar tarefa no Kanban\", o aviso vira uma tarefa com os nomes, para você agir depois.",
+      destaques: [
+        { icone: "lista", titulo: "Tarefa pronta", texto: "A tarefa entra na primeira coluna do Kanban com prioridade alta, prazo de uma semana, etiqueta \"Frequência\" e os nomes por turma. Ela aparece também na tela de cada aluno e da turma." },
+        { icone: "aluno", titulo: "Possível NCOM também", texto: "Os avisos de possível NCOM ganharam o mesmo botão. Avisos antigos, que não guardavam os nomes, mostram quem está em risco agora." },
+      ],
+      irPara: { rotulo: "Abrir Kanban", tela: "kanban" },
+    },
+    {
+      area: "Relatórios › Criar relatório",
+      titulo: "Filtros escolhidos numa lista",
+      corpo:
+        "Ao montar uma condição, o valor agora segue o campo: turma, série, período, indicação do pré-conselho e nível da AvD mostram uma lista com o que existe nos seus dados; campos de sim ou não mostram Sim/Não; notas e frequência, um número. Não é mais preciso digitar o valor exatamente como está gravado.",
+      destaques: [
+        { icone: "filtro", titulo: "Escolher na hora de gerar", texto: "Marque \"escolher na hora de gerar\" na condição (ou use \"+ Filtro para escolher numa lista\" no bloco Parâmetros) e o filtro vira uma lista com \"Todos\" na tela de gerar o relatório." },
+      ],
+      irPara: { rotulo: "Abrir Relatórios", tela: "relatorios" },
+    },
+  ],
+  outrasMudancas: [],
+};
+
 const NOVIDADES_4_11_0: NovidadesVersao = {
   paginas: [
     {
@@ -680,6 +707,7 @@ const NOVIDADES_4_9_0: NovidadesVersao = {
 };
 
 const NOVIDADES_POR_VERSAO: Record<string, EntradaNovidades> = {
+  "4.12.0": NOVIDADES_4_12_0,
   "4.11.1": {
     ...NOVIDADES_4_11_0,
     outrasMudancas: [

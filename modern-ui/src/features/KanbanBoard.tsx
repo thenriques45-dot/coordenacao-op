@@ -1,6 +1,7 @@
 import { Clock, Download, Plus, Tag, Upload } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
+  KANBAN_ALTERADO_FORA_EVENT,
   KANBAN_COLUMNS_STORAGE_KEY,
   arquivoParaAnexo,
   carregarColunasKanban,
@@ -203,9 +204,12 @@ export function QuadroKanban({
       setMembrosSync(carregarMembrosSincronizacao());
     }
     window.addEventListener(WORKGROUP_SYNC_APPLIED_EVENT, recarregarEstadoCompartilhado);
+    // Tarefa criada fora do quadro (ex.: "Criar tarefa no Kanban" de um aviso).
+    window.addEventListener(KANBAN_ALTERADO_FORA_EVENT, recarregarEstadoCompartilhado);
     window.addEventListener("coordenacaoop:workgroup-sync-profile-updated", recarregarMembros);
     return () => {
       window.removeEventListener(WORKGROUP_SYNC_APPLIED_EVENT, recarregarEstadoCompartilhado);
+      window.removeEventListener(KANBAN_ALTERADO_FORA_EVENT, recarregarEstadoCompartilhado);
       window.removeEventListener("coordenacaoop:workgroup-sync-profile-updated", recarregarMembros);
     };
   }, []);

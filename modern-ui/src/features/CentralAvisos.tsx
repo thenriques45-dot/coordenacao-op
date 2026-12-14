@@ -1,24 +1,30 @@
-import { AlarmClock, Bell, CalendarClock, CalendarDays, Check, ClipboardList, Clock3, Sun, UserRound, Users, X } from "lucide-react";
+import { AlarmClock, Bell, CalendarClock, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardList, ClipboardPlus, Clock3, Sun, UserRound, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invokeApp, tauriDisponivel } from "./appBridge";
 import {
   adiarAviso,
+  agruparAlunosPorTurma,
+  alunosDoAviso,
   AVISOS_UPDATED_EVENT,
   cancelarAdiamento,
   carregarAdiados,
   carregarAvisos,
   categoriaAviso,
   CATEGORIAS_AVISO,
+  criarTarefaDoAviso,
+  formatarPresenca,
   iniciarMonitorAvisos,
   limparAvisosLidos,
   marcarAvisoLido,
   marcarTodosAvisosLidos,
+  motivoDoAviso,
   opcoesAdiar,
   removerAviso,
   type AvisoAdiado,
   type AvisoApp,
   type CategoriaAviso,
 } from "./centralAvisosDados";
+import { carregarTarefasKanban } from "./management";
 import { CONCLUSAO_POR_DESTINO, registrarConclusao, type DestinoLembrete } from "./lembretesDados";
 import { carregarPreferenciasAvisos } from "./preferenciasAvisos";
 
@@ -205,6 +211,77 @@ function agruparPorData(avisos: AvisoApp[]): Grupo[] {
   return grupos.filter((grupo) => grupo.avisos.length);
 }
 
+/**
+ * Avisos sobre alunos (risco por faltas, possível NCOM): a lista de quem são,
+ * por turma, e o botão que transforma o aviso numa tarefa do Kanban.
+ */
+function AlunosDoAviso({ aviso, onAbrirTarefa }: { aviso: AvisoApp; onAbrirTarefa: (tarefaId: string) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [erro, setErro] = useState("");
+  const { alunos, atuais } = alunosDoAviso(aviso);
+  const tarefaExiste = Boolean(aviso.tarefaCriadaId && carregarTarefasKanban().some((tarefa) => tarefa.id === aviso.tarefaCriadaId));
+
+  if (!alunos.length) {
+    return (
+      <div className="avisos-alunos">
+        <p className="avisos-alunos-nota">
+          Os nomes aparecem aqui depois que a lista de turmas for recarregada (por exemplo, ao importar o Aluno Presente
+          de novo).
+        </p>
+      </div>
+    );
+  }
+
+  function criarTarefa() {
+    const id = criarTarefaDoAviso(aviso.id);
+    if (!id) {
+      setErro("Não foi possível criar a tarefa.");
+      return;
+    }
+    setErro("");
+  }
+
+  return (
+    <div className="avisos-alunos">
+      <div className="avisos-alunos-botoes">
+        <button type="button" className="ghost-action" onClick={() => setAberto((atual) => !atual)} aria-expanded={aberto}>
+          {aberto ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+          {aberto ? "Esconder alunos" : `Ver ${alunos.length === 1 ? "o aluno" : `os ${alunos.length} alunos`}`}
+        </button>
+        {tarefaExiste && aviso.tarefaCriadaId ? (
+          <button type="button" className="ghost-action" onClick={() => onAbrirTarefa(aviso.tarefaCriadaId!)}>
+            <ClipboardList size={13} aria-hidden /> Abrir tarefa no Kanban
+          </button>
+        ) : (
+          <button type="button" className="ghost-action destaque" onClick={criarTarefa} title="Cria uma tarefa no Kanban com os nomes destes alunos">
+            <ClipboardPlus size={13} aria-hidden /> Criar tarefa no Kanban
+          </button>
+        )}
+      </div>
+      {tarefaExiste && <p className="avisos-alunos-nota">Tarefa criada no Kanban, com os nomes, prioridade alta e prazo em uma semana.</p>}
+      {erro && <p className="avisos-alunos-nota erro">{erro}</p>}
+      {aberto && (
+        <div className="avisos-alunos-lista">
+          {atuais && <p className="avisos-alunos-nota">Quem está em risco agora, segundo o último Aluno Presente importado:</p>}
+          {agruparAlunosPorTurma(alunos).map(({ turma, alunos: daTurma }) => (
+            <div key={turma}>
+              <strong>{turma}</strong>
+              <ul>
+                {daTurma.map((aluno) => (
+                  <li key={aluno.nome}>
+                    {aluno.nome}
+                    {formatarPresenca(aluno.anual) && <span> · presença {formatarPresenca(aluno.anual)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Botão "Adiar" com o menu de opções. */
 function BotaoAdiar({ aviso, onAdiado }: { aviso: AvisoApp; onAdiado?: () => void }) {
   const [aberto, setAberto] = useState(false);
@@ -352,7 +429,7 @@ export function PainelAvisos({
                 <h3>{grupo.titulo}</h3>
                 <ul>
                   {grupo.avisos.map((aviso) => (
-                    <li key={aviso.id} className={aviso.lidoEm ? "lido" : ""}>
+                    <li key={aviso.id} className={`${aviso.lidoEm ? "lido" : ""} ${motivoDoAviso(aviso) ? "com-alunos" : ""}`.trim()}>
                       <button type="button" className="avisos-item" onClick={() => abrir(aviso)}>
                         <IconeAviso aviso={aviso} size={16} />
                         <span>
@@ -376,6 +453,15 @@ export function PainelAvisos({
                       <button type="button" className="avisos-acao" onClick={() => removerAviso(aviso.id)} aria-label="Remover aviso" title="Remover">
                         <X size={15} />
                       </button>
+                      {motivoDoAviso(aviso) && (
+                        <AlunosDoAviso
+                          aviso={aviso}
+                          onAbrirTarefa={(tarefaId) => {
+                            acoes.onAbrirTarefa(tarefaId);
+                            onFechar();
+                          }}
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>

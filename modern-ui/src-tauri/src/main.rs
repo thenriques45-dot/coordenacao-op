@@ -1190,6 +1190,8 @@ mod tests {
         assert_eq!(resumo.followups_pendentes, 2, "objeto vazio não conta como pendência");
         assert_eq!(resumo.followups_vencidos, 1, "só a data passada está vencida");
         assert_eq!(resumo.alunos_risco_faltas, 1, "inativo não conta");
+        assert_eq!(resumo.alunos_risco_faltas_lista.len(), 1);
+        assert_eq!(resumo.alunos_risco_faltas_lista[0].nome, "ALUNO TRES");
     }
 
     // followup_previsto no input tem 3 estados (Option<Option<_>>): ausente
