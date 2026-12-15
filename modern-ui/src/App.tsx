@@ -709,6 +709,16 @@ const NOVIDADES_4_9_0: NovidadesVersao = {
 };
 
 const NOVIDADES_POR_VERSAO: Record<string, EntradaNovidades> = {
+  "4.12.4": {
+    ...NOVIDADES_4_12_0,
+    outrasMudancas: [
+      ...(NOVIDADES_4_12_0.outrasMudancas ?? []),
+      "Corrigido no conselho final: na tela \"Confirmar resultado final\", o bloco \"Mostrar os aprovados direto\" ficava por cima da lista de alunos e escondia os botões de alguns alunos. Agora a lista aparece inteira e a tela rola normalmente.",
+      "Novo relatório \"Resultado Final do Conselho\" (em Relatórios): lista os aprovados, aprovados pelo conselho, aprovados parcialmente e retidos do conselho final, já com as decisões confirmadas pela coordenação, separados por turma, ciclo ou período. No construtor de relatórios, \"Conselho final — Resultado final\" também aparece em \"de onde vem o valor\" e pode ser usado como filtro em lista.",
+      "Corrigido: aluno que trocou de turma trazia para a turma nova as notas de expansões (aprofundamentos, Atualidades etc.) que só existiam na turma antiga, e elas apareciam no conselho final, na ata e no boletim. Agora só vêm as disciplinas que a turma nova também tem; as outras continuam guardadas na turma antiga. Notas já trazidas por engano são limpas sozinhas ao abrir o app.",
+      "Corrigido: alunos fictícios (de teste) que voltavam pela sincronização do grupo deixavam a ata com disciplinas e números de chamada repetidos (ex.: 1ª Série C). Agora o app os retira sozinho ao abrir e a cada sincronização. Gere a ata de novo depois de atualizar.",
+    ],
+  },
   "4.12.3": {
     ...NOVIDADES_4_12_0,
     outrasMudancas: [
