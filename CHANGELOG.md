@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.12.4 - Alunos fictícios não voltam mais pela sincronização
+
+### Correções
+- **Ata com disciplinas e números repetidos (1ª Série C)**: um computador do grupo que ainda tinha cópias antigas da 1ª Série C, 2ª Série B e 3ª Série A publicou de novo os alunos fictícios de outubro (ALICE ROCHA MENDES, YASMIN CARVALHO REIS...). A sincronização só une alunos, então eles voltaram para todos, e na 1ª C a carga horária ficou com as duas grafias de cada disciplina ("Arte" e "ARTE"). Na ata isso aparecia como colunas repetidas (ARTE/ARTE, BIO/BIO...) e números de chamada repetidos. Agora o app reconhece esses alunos (RA de 12 dígitos com notas lançadas fora do formato do mapão) e os retira sozinho ao abrir e em toda sincronização ou reintegração de pendrive; disciplinas da carga horária escritas fora do padrão passam para a grafia do mapão. Basta gerar a ata de novo.
+
 ## v4.12.3 - Expansões da turma antiga não vão mais para a turma nova
 
 ### Correções

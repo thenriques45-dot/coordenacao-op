@@ -10,6 +10,7 @@ mod cofre;
 mod config;
 mod conselho_final;
 mod conselho_pendrive;
+mod dados_ficticios;
 mod diagnosticos;
 mod diagnostico_turma;
 mod docx;
@@ -44,7 +45,7 @@ mod whatsapp_api;
 #[allow(unused_imports)]
 pub(crate) use {
     aluno_presente::*, apps_script_api::*, atendimentos_lote::*, apps_script_webapp_conteudo::*, apps_script_webapp_pei_conteudo::*, backup::*, config::*,
-    conselho_final::*, conselho_pendrive::*, diagnostico_turma::*, diagnosticos::*, docx::*, fotos::*, github_oauth::*, google_oauth::*, grupo_google::*, ia::*, importador_alunos::*,
+    conselho_final::*, conselho_pendrive::*, dados_ficticios::*, diagnostico_turma::*, diagnosticos::*, docx::*, fotos::*, github_oauth::*, google_oauth::*, grupo_google::*, ia::*, importador_alunos::*,
     importador_expansoes::*, importador_mapao::*, infra::*, mensagem_familia::*, motor_relatorios::*, pei::*, pendencias::*, planejamento::*, prova_paulista::*, quadro_magnetico::*, remanejamento::*, saresp::*,
     sheets_api::*, shell::*, sync::*, tipos::*, turmas::*, whatsapp_api::*,
 };

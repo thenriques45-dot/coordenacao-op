@@ -1612,6 +1612,10 @@ pub(crate) fn mesclar_arquivo_turma(local: &Value, incoming: &Value) -> Value {
     mesclar_conselhos_turma(res_obj, incoming);
     mesclar_disparos_lote(res_obj, incoming);
 
+    // Alunos fictícios de uma cópia antiga de outro computador não voltam
+    // (a sincronização só une alunos). Ver dados_ficticios.rs.
+    remover_dados_ficticios_turma(&mut resultado);
+
     resultado
 }
 
@@ -1805,6 +1809,9 @@ pub(crate) fn limpar_residuos_sincronizacao() -> io::Result<()> {
     // Aluno remanejado de turma: traz para a turma nova os bimestres que
     // ficaram na cópia inativa da turma antiga (ver remanejamento.rs).
     let _ = completar_bimestres_remanejados_na_pasta(&dados.join("persistidos"));
+    // Alunos fictícios e disciplinas em grafia fora do padrão do mapão que já
+    // estejam nos arquivos (ver dados_ficticios.rs).
+    let _ = remover_dados_ficticios_na_pasta(&dados.join("persistidos"));
     if dados.is_dir() {
         for entrada in fs::read_dir(&dados)? {
             let caminho = entrada?.path();
