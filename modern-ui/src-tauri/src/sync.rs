@@ -1338,8 +1338,9 @@ pub(crate) fn mesclar_aluno(local: &mut Value, incoming: &Value) {
     // Liderança e educação especial: o local vence, mas se o local nunca teve
     // o campo (cópia enxuta de outro computador), traz o do incoming — senão
     // o líder definido numa máquina sumia ao unir as duas cópias da turma.
-    // Campo presente e null (marcação desfeita) continua valendo.
-    for campo in ["lideranca_sala", "deficiencias", "comentario_educacao_especial"] {
+    // Campo presente e null (marcação desfeita) continua valendo. Status e
+    // situação da lista da SED (STATUS da ata) seguem a mesma regra.
+    for campo in ["lideranca_sala", "deficiencias", "comentario_educacao_especial", "status", "situacao"] {
         if !local_obj.contains_key(campo) {
             if let Some(valor) = inc_obj.get(campo) {
                 local_obj.insert(campo.to_string(), valor.clone());

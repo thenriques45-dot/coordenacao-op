@@ -28,6 +28,49 @@ pub(crate) struct ContagemImport {
     pub(crate) inativados: usize,
 }
 
+// Código de STATUS da ata (ver status_ata em docx.rs) a partir da situação
+// da lista de alunos da SED. Aceita o texto por extenso ("Baixa -
+// Transferência", "Não Comparecimento", "Remanejado", "TROCA ALUNO ENTRE
+// CLASSES") e as siglas ("TRAN", "BXTR", "NCOM", "REMA").
+pub(crate) fn codigo_status_situacao(situacao: &str) -> Option<&'static str> {
+    let s = normalizar_texto_basico(situacao);
+    if s.is_empty() {
+        return None;
+    }
+    if s.contains("COMPARECIMENTO") || s == "NCOM" {
+        Some("NCOM")
+    } else if s.contains("REMANEJ") || s.contains("TROCA") || s == "REMA" || s == "RM" {
+        Some("RM")
+    } else if s.contains("TRANSF") || s == "TRAN" || s == "BXTR" || s == "TR" {
+        Some("TR")
+    } else {
+        None
+    }
+}
+
+// Grava a situação lida da planilha. Ativo: limpa status/situação antigos.
+// Inativo: guarda o texto em "situacao" e o código em "status" (quando é
+// NCOM, remanejado ou transferido). Planilha sem a coluna: não mexe.
+fn aplicar_situacao_aluno(objeto: &mut serde_json::Map<String, Value>, aluno: &NovoAlunoInput) {
+    let Some(situacao) = aluno.situacao.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+        return;
+    };
+    if aluno.ativo {
+        objeto.remove("status");
+        objeto.remove("situacao");
+        return;
+    }
+    objeto.insert("situacao".to_string(), Value::String(situacao.to_string()));
+    match codigo_status_situacao(situacao) {
+        Some(codigo) => {
+            objeto.insert("status".to_string(), Value::String(codigo.to_string()));
+        }
+        None => {
+            objeto.remove("status");
+        }
+    }
+}
+
 // Aplica uma lista de alunos a uma turma: atualiza existentes (respeitando a situação
 // lida da planilha), adiciona novos e — quando não é substituição — marca como inativo
 // quem sumiu da lista. Preserva notas e demais dados já lançados.
@@ -61,6 +104,7 @@ pub(crate) fn aplicar_lista_alunos(
                 aluno.numero_chamada.map(Value::from).unwrap_or(Value::Null),
             );
             existente.insert("ativo".to_string(), Value::Bool(aluno.ativo));
+            aplicar_situacao_aluno(existente, aluno);
             if !aluno.deficiencias.is_empty() {
                 existente.insert(
                     "deficiencias".to_string(),
@@ -87,6 +131,9 @@ pub(crate) fn aplicar_lista_alunos(
                     "deficiencias": aluno.deficiencias,
                 }),
             );
+            if let Some(novo) = alunos_existentes.get_mut(matricula).and_then(Value::as_object_mut) {
+                aplicar_situacao_aluno(novo, aluno);
+            }
             novos += 1;
         }
     }
@@ -1035,5 +1082,59 @@ mod testes_elegiveis {
 
         // O app guarda o RA com o dígito verificador (13); o SED exporta sem (12).
         assert_eq!(buscar_por_matricula("0001000000018", &indice), vec![0]);
+    }
+}
+
+#[cfg(test)]
+mod tests_situacao {
+    use super::*;
+    use serde_json::json;
+
+    fn aluno(matricula: &str, ativo: bool, situacao: Option<&str>) -> NovoAlunoInput {
+        NovoAlunoInput {
+            matricula: matricula.to_string(),
+            nome: format!("ALUNO {matricula}"),
+            numero_chamada: Some(1),
+            ativo,
+            deficiencias: Vec::new(),
+            situacao: situacao.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn codigos_da_situacao_da_sed() {
+        assert_eq!(codigo_status_situacao("Não Comparecimento"), Some("NCOM"));
+        assert_eq!(codigo_status_situacao("Transferido"), Some("TR"));
+        assert_eq!(codigo_status_situacao("Baixa - Transferência"), Some("TR"));
+        assert_eq!(codigo_status_situacao("BXTR"), Some("TR"));
+        assert_eq!(codigo_status_situacao("Remanejado"), Some("RM"));
+        assert_eq!(codigo_status_situacao("TROCA ALUNO ENTRE CLASSES"), Some("RM"));
+        assert_eq!(codigo_status_situacao("Abandono"), None);
+        assert_eq!(codigo_status_situacao("Ativo"), None);
+    }
+
+    #[test]
+    fn grava_status_de_inativo_e_limpa_quando_volta_a_ativo() {
+        let mut alunos = serde_json::Map::new();
+        alunos.insert("1".into(), json!({"nome": "A", "ativo": true}));
+        aplicar_lista_alunos(&mut alunos, &[aluno("1", false, Some("Transferido")), aluno("2", false, Some("Não Comparecimento")), aluno("3", false, Some("Abandono"))], false);
+        assert_eq!(alunos["1"]["status"], json!("TR"));
+        assert_eq!(alunos["2"]["status"], json!("NCOM"));
+        assert!(alunos["3"].get("status").is_none());
+        assert_eq!(alunos["3"]["situacao"], json!("Abandono"));
+        assert_eq!(status_ata_aluno(&alunos["1"]), "TRANSFERIDO");
+        assert_eq!(status_ata_aluno(&alunos["3"]), "ABANDONO");
+
+        aplicar_lista_alunos(&mut alunos, &[aluno("1", true, Some("Ativo"))], false);
+        assert!(alunos["1"].get("status").is_none());
+        assert_eq!(status_ata_aluno(&alunos["1"]), "");
+    }
+
+    #[test]
+    fn lista_sem_coluna_de_situacao_nao_apaga_status() {
+        let mut alunos = serde_json::Map::new();
+        alunos.insert("1".into(), json!({"nome": "A", "ativo": false, "status": "TR"}));
+        aplicar_lista_alunos(&mut alunos, &[aluno("1", false, None)], false);
+        assert_eq!(alunos["1"]["status"], json!("TR"));
     }
 }
