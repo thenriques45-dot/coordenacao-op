@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.12.3 - Expansões da turma antiga não vão mais para a turma nova
+
+### Correções
+- **Aluno que trocou de turma**: desde a 4.8.0 os bimestres anteriores são trazidos da turma de origem, mas vinham também as notas das expansões que só a turma antiga tinha (ex.: Aprofundamento de Filosofia, Atualidades). Elas viravam linhas no conselho final, na ata e no boletim da turma nova, atrapalhando o fechamento. Agora só vêm as disciplinas da base comum e as expansões que a turma nova também tem; as outras continuam guardadas na turma antiga. Notas já trazidas por engano são retiradas automaticamente ao abrir o app, depois de importar mapões ou alunos e depois de sincronizar.
+
 ## v4.12.2 - Resultado final do conselho nos relatórios
 
 ### Relatórios

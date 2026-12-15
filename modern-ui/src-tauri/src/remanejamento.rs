@@ -21,12 +21,23 @@
 //   para a ficha avisar de onde vieram aquelas notas, e para um bimestre já
 //   trazido não ser reenviado de volta se o aluno voltar para a turma antiga.
 // - Idempotente: rodar de novo não muda nada.
+// - Disciplinas de fora da grade da turma nova NÃO vêm junto (4.12.3). Caso
+//   real: aluna trocou de uma 1ª série com um conjunto de expansões
+//   (Aprofundamento de Filosofia/Geografia/Sociologia, Atualidades) para
+//   outra com expansões diferentes (Arte e Mídias Digitais, Oratória e
+//   Liderança, Projeto de Vida). As expansões antigas viravam linhas no
+//   conselho final, na ata e no boletim da turma nova. Regra do Thiago: se a
+//   turma nova tem a mesma disciplina, a nota vem; se não tem, fica só na
+//   cópia inativa da turma antiga. "Grade da turma nova" = disciplinas que
+//   os mapões dela trouxeram (regulares, expansões e carga horária) e as que
+//   os próprios alunos dela têm lançadas (sem contar bimestres trazidos).
+//   Dados já trazidos antes dessa regra são limpos do mesmo jeito.
 
 use crate::*;
 
 use serde_json::{Map, Value};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs, io,
     path::{Path, PathBuf},
 };
@@ -34,6 +45,14 @@ use std::{
 pub(crate) const CAMPO_BIMESTRES_OUTRA_TURMA: &str = "bimestres_outra_turma";
 
 const BIMESTRES: [&str; 4] = ["1", "2", "3", "4"];
+
+// Destes, os que dentro do bimestre são chaveados por disciplina.
+const CAMPOS_POR_DISCIPLINA: [&str; 4] = [
+    "medias",
+    "frequencia",
+    "compensacao_ausencias",
+    "ajustes_medias_conselho",
+];
 
 // Campos do aluno organizados por bimestre que vão junto com ele.
 const CAMPOS_POR_BIMESTRE: [&str; 7] = [
@@ -76,6 +95,90 @@ fn chave_serie(turma: &Value) -> Option<(i64, String)> {
         return None;
     }
     Some((ano, serie))
+}
+
+fn chave_disciplina(nome: &str) -> String {
+    normalizar_texto_basico(nome)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Disciplinas da grade da turma (chave normalizada): o que os mapões dela
+/// trouxeram (`disciplinas_regulares`, `disciplinas_expansao`, carga
+/// horária) e o que os alunos dela têm lançado, sem contar bimestres
+/// trazidos de outra turma. Vazio quando a turma ainda não tem nada
+/// importado: aí nada é filtrado.
+pub(crate) fn disciplinas_da_grade(turma: &Value) -> BTreeSet<String> {
+    let mut grade = BTreeSet::new();
+    for campo in ["disciplinas_regulares", "disciplinas_expansao"] {
+        if let Some(lista) = turma.get(campo).and_then(Value::as_array) {
+            grade.extend(lista.iter().filter_map(Value::as_str).map(chave_disciplina));
+        }
+    }
+    if let Some(carga) = turma.get("carga_horaria").and_then(Value::as_object) {
+        for por_bimestre in carga.values().filter_map(Value::as_object) {
+            grade.extend(por_bimestre.keys().map(|k| chave_disciplina(k)));
+        }
+    }
+    if let Some(alunos) = turma.get("alunos").and_then(Value::as_object) {
+        for info in alunos.values() {
+            let Some(medias) = info.get("medias").and_then(Value::as_object) else { continue };
+            for (bimestre, por_disc) in medias {
+                if bimestre_veio_de_outra_turma(info, bimestre) {
+                    continue;
+                }
+                if let Some(por_disc) = por_disc.as_object() {
+                    grade.extend(por_disc.keys().map(|k| chave_disciplina(k)));
+                }
+            }
+        }
+    }
+    grade.retain(|k| !k.is_empty());
+    grade
+}
+
+/// Valor de um campo por disciplina sem as disciplinas de fora da grade.
+fn filtrar_por_grade(valor: &Value, grade: Option<&BTreeSet<String>>) -> Value {
+    match (valor, grade) {
+        (Value::Object(mapa), Some(grade)) if !grade.is_empty() => Value::Object(
+            mapa.iter()
+                .filter(|(disc, _)| grade.contains(&chave_disciplina(disc)))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        ),
+        _ => valor.clone(),
+    }
+}
+
+/// Tira, dos bimestres trazidos de outra turma, as disciplinas que não são
+/// da grade da turma atual (dados gravados antes da 4.12.3). A cópia
+/// inativa na turma antiga continua com tudo. Devolve se algo mudou.
+pub(crate) fn remover_disciplinas_de_fora_da_grade(info: &mut Value, grade: &BTreeSet<String>) -> bool {
+    if grade.is_empty() {
+        return false;
+    }
+    let bimestres: Vec<String> = info
+        .get(CAMPO_BIMESTRES_OUTRA_TURMA)
+        .and_then(Value::as_object)
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default();
+    let mut mudou = false;
+    for bimestre in &bimestres {
+        for campo in CAMPOS_POR_DISCIPLINA {
+            let Some(mapa) = info
+                .get_mut(campo)
+                .and_then(|m| m.get_mut(bimestre.as_str()))
+                .and_then(Value::as_object_mut)
+            else {
+                continue;
+            };
+            let antes = mapa.len();
+            mapa.retain(|disc, _| grade.contains(&chave_disciplina(disc)));
+            mudou |= mapa.len() != antes;
+        }
+    }
+    mudou
 }
 
 fn mapa_nao_vazio(valor: Option<&Value>) -> bool {
@@ -124,8 +227,13 @@ fn ultima_data(info: &Value, bimestre: &str) -> String {
 
 /// Copia para `destino` os bimestres que ele não tem, vindos das cópias
 /// inativas em `origens` (rótulo da turma, registro do aluno). Devolve se
-/// algo mudou.
-pub(crate) fn completar_bimestres_do_aluno(destino: &mut Value, origens: &[(String, &Value)]) -> bool {
+/// algo mudou. Com `grade`, só vêm as disciplinas que a turma de destino
+/// também tem (ver disciplinas_da_grade).
+pub(crate) fn completar_bimestres_do_aluno(
+    destino: &mut Value,
+    origens: &[(String, &Value)],
+    grade: Option<&BTreeSet<String>>,
+) -> bool {
     let mut mudou = false;
     for bimestre in BIMESTRES {
         if tem_bimestre(destino, bimestre) {
@@ -145,14 +253,29 @@ pub(crate) fn completar_bimestres_do_aluno(destino: &mut Value, origens: &[(Stri
         let Some((rotulo, origem)) = melhor else {
             continue;
         };
+        // O que viria, já sem as disciplinas de fora da grade. Se não sobrar
+        // nota nem falta (ex.: o aluno só tinha expansões da turma antiga
+        // naquele bimestre), o bimestre não é trazido.
+        let valores: Vec<(&str, Value)> = CAMPOS_POR_BIMESTRE
+            .iter()
+            .filter_map(|campo| {
+                let valor = origem.get(*campo).and_then(|m| m.get(bimestre))?;
+                let valor = if CAMPOS_POR_DISCIPLINA.contains(campo) {
+                    filtrar_por_grade(valor, grade)
+                } else {
+                    valor.clone()
+                };
+                mapa_nao_vazio(Some(&valor)).then_some((*campo, valor))
+            })
+            .collect();
+        if !valores.iter().any(|(campo, _)| ["medias", "frequencia"].contains(campo)) {
+            continue;
+        }
         let Some(objeto) = destino.as_object_mut() else {
             return mudou;
         };
-        for campo in CAMPOS_POR_BIMESTRE {
-            let Some(valor) = origem.get(campo).and_then(|m| m.get(bimestre)) else {
-                continue;
-            };
-            if !mapa_nao_vazio(Some(valor)) {
+        for (campo, valor) in valores {
+            if !mapa_nao_vazio(Some(&valor)) {
                 continue;
             }
             let mapa = objeto
@@ -163,7 +286,7 @@ pub(crate) fn completar_bimestres_do_aluno(destino: &mut Value, origens: &[(Stri
             }
             if let Some(mapa) = mapa.as_object_mut() {
                 if !mapa_nao_vazio(mapa.get(bimestre)) {
-                    mapa.insert(bimestre.to_string(), valor.clone());
+                    mapa.insert(bimestre.to_string(), valor);
                 }
             }
         }
@@ -203,8 +326,24 @@ pub(crate) fn completar_bimestres_remanejados(turmas: &mut [Value]) -> Vec<usize
                 .push((idx, matricula.clone()));
         }
     }
+    let grades: Vec<BTreeSet<String>> = turmas.iter().map(disciplinas_da_grade).collect();
+    let mut alteradas = Vec::new();
+
+    // Limpa o que já tinha sido trazido de fora da grade (antes da 4.12.3).
+    for (idx, turma) in turmas.iter_mut().enumerate() {
+        let Some(alunos) = turma.get_mut("alunos").and_then(Value::as_object_mut) else { continue };
+        for info in alunos.values_mut() {
+            if ativo(info)
+                && remover_disciplinas_de_fora_da_grade(info, &grades[idx])
+                && !alteradas.contains(&idx)
+            {
+                alteradas.push(idx);
+            }
+        }
+    }
+
     if inativos.is_empty() {
-        return Vec::new();
+        return alteradas;
     }
 
     // Planeja primeiro (só leitura), aplica depois.
@@ -247,7 +386,6 @@ pub(crate) fn completar_bimestres_remanejados(turmas: &mut [Value]) -> Vec<usize
         }
     }
 
-    let mut alteradas = Vec::new();
     for (idx, matricula, origens) in trabalhos {
         let Some(info) = turmas
             .get_mut(idx)
@@ -257,7 +395,7 @@ pub(crate) fn completar_bimestres_remanejados(turmas: &mut [Value]) -> Vec<usize
             continue;
         };
         let refs: Vec<(String, &Value)> = origens.iter().map(|(r, v)| (r.clone(), v)).collect();
-        if completar_bimestres_do_aluno(info, &refs) && !alteradas.contains(&idx) {
+        if completar_bimestres_do_aluno(info, &refs, Some(&grades[idx])) && !alteradas.contains(&idx) {
             alteradas.push(idx);
         }
     }
@@ -429,5 +567,69 @@ mod tests {
         let aluno = &turmas[0]["alunos"]["123"];
         assert_eq!(aluno["medias"]["3"]["ARTE"]["v"], json!(9.0));
         assert_eq!(aluno[CAMPO_BIMESTRES_OUTRA_TURMA], json!({ "3": "9º Ano E" }));
+    }
+
+    // Caso real (4.12.3): troca entre turmas da mesma série com conjuntos de
+    // expansão diferentes. Base comum e expansão igual vêm; expansão que só
+    // a turma antiga tem fica lá.
+    fn turmas_com_expansoes(aluna_nova: Value) -> Vec<Value> {
+        vec![
+            json!({ "codigo": "1ª Série A", "serie": "1ª Série", "ano": 2026,
+                "disciplinas_regulares": ["BIOLOGIA"],
+                "disciplinas_expansao": ["APROFUNDAMENTO DE FILOSOFIA", "PROJETO DE VIDA"],
+                "alunos": { "123": { "ativo": false,
+                    "medias": { "2": { "BIOLOGIA": nota(4.0), "APROFUNDAMENTO DE FILOSOFIA": nota(8.0), "PROJETO DE VIDA": nota(9.0) } },
+                    "frequencia": { "2": { "BIOLOGIA": 3, "APROFUNDAMENTO DE FILOSOFIA": 0, "PROJETO DE VIDA": 0 } },
+                    "compensacao_ausencias": { "2": { "APROFUNDAMENTO DE FILOSOFIA": 0 } } } } }),
+            json!({ "codigo": "1ª Série B", "serie": "1ª Série", "ano": 2026,
+                "disciplinas_regulares": ["Biologia"],
+                "disciplinas_expansao": ["ORATORIA E LIDERANCA", "PROJETO DE VIDA"],
+                "carga_horaria": { "3": { "Biologia": 40, "ORATORIA E LIDERANCA": 20, "PROJETO DE VIDA": 20 } },
+                "alunos": { "123": aluna_nova } }),
+        ]
+    }
+
+    #[test]
+    fn expansao_que_a_turma_nova_nao_tem_fica_na_turma_antiga() {
+        let mut turmas = turmas_com_expansoes(json!({ "ativo": true,
+            "medias": { "3": { "Biologia": nota(5.0), "ORATORIA E LIDERANCA": nota(9.0) } } }));
+        assert_eq!(completar_bimestres_remanejados(&mut turmas), vec![1]);
+        let aluna = &turmas[1]["alunos"]["123"];
+        let bim2: Vec<&String> = aluna["medias"]["2"].as_object().unwrap().keys().collect();
+        assert_eq!(bim2, vec!["BIOLOGIA", "PROJETO DE VIDA"]);
+        assert!(aluna["frequencia"]["2"].get("APROFUNDAMENTO DE FILOSOFIA").is_none());
+        assert!(aluna["compensacao_ausencias"].get("2").is_none());
+        // A turma antiga continua com tudo.
+        assert_eq!(turmas[0]["alunos"]["123"]["medias"]["2"]["APROFUNDAMENTO DE FILOSOFIA"]["v"], json!(8.0));
+        assert!(completar_bimestres_remanejados(&mut turmas).is_empty());
+    }
+
+    #[test]
+    fn limpa_expansao_trazida_antes_da_correcao() {
+        let mut turmas = turmas_com_expansoes(json!({ "ativo": true,
+            "medias": {
+                "2": { "BIOLOGIA": nota(4.0), "APROFUNDAMENTO DE FILOSOFIA": nota(8.0), "PROJETO DE VIDA": nota(9.0) },
+                "3": { "Biologia": nota(5.0) } },
+            "frequencia": { "2": { "BIOLOGIA": 3, "APROFUNDAMENTO DE FILOSOFIA": 0 } },
+            "bimestres_outra_turma": { "2": "1ª Série A" } }));
+        assert_eq!(completar_bimestres_remanejados(&mut turmas), vec![1]);
+        let aluna = &turmas[1]["alunos"]["123"];
+        assert!(aluna["medias"]["2"].get("APROFUNDAMENTO DE FILOSOFIA").is_none());
+        assert!(aluna["frequencia"]["2"].get("APROFUNDAMENTO DE FILOSOFIA").is_none());
+        assert_eq!(aluna["medias"]["2"]["PROJETO DE VIDA"]["v"], json!(9.0));
+        assert_eq!(aluna["medias"]["2"]["BIOLOGIA"]["v"], json!(4.0));
+        assert!(completar_bimestres_remanejados(&mut turmas).is_empty());
+    }
+
+    #[test]
+    fn bimestre_so_com_expansao_de_fora_nao_e_trazido() {
+        let mut turmas = vec![
+            turma("1ª Série A", "1ª Série", 2026, json!({
+                "123": { "ativo": false, "medias": { "1": { "ATUALIDADES": nota(5.0) } } } })),
+            turma("1ª Série B", "1ª Série", 2026, json!({
+                "123": { "ativo": true, "medias": { "3": { "BIOLOGIA": nota(5.0) } } } })),
+        ];
+        assert!(completar_bimestres_remanejados(&mut turmas).is_empty());
+        assert!(turmas[1]["alunos"]["123"].get(CAMPO_BIMESTRES_OUTRA_TURMA).is_none());
     }
 }
