@@ -2179,7 +2179,7 @@ mod testes_rodape {
             ("Coordenador de Gestão Pedagógica", "Ana Coord"),
             ("Educação Especial", "Ana Coord"),
             ("MATEMÁTICA", "prof regente"),
-            ("Direção", "Hilda Diretora"),
+            ("Direção", "Maria Diretora"),
             ("Responsável pelo estudante", ""),
         ];
         documento.assinaturas_pei_final(&blocos);
