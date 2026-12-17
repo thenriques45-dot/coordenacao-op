@@ -72,6 +72,14 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="4.12.5" date="2026-12-15">
+      <description>
+        <ul>
+          <li>Council minutes show the status (NCOM, transferred, moved) of inactive students again, read from the student list import</li>
+          <li>Distinct column abbreviations for in-depth subjects in council minutes (A.BIO, A.QUI, A.FIS...)</li>
+        </ul>
+      </description>
+    </release>
     <release version="4.12.4" date="2026-12-15">
       <description>
         <ul>

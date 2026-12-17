@@ -794,6 +794,10 @@ pub(crate) struct NovoAlunoInput {
     pub(crate) numero_chamada: Option<i64>,
     pub(crate) ativo: bool,
     pub(crate) deficiencias: Vec<String>,
+    // Texto da coluna "Situação do Aluno" da lista da SED (ex.: "Transferido",
+    // "Não Comparecimento"). Vira o STATUS da ata para quem não está ativo.
+    #[serde(default)]
+    pub(crate) situacao: Option<String>,
 }
 
 #[derive(Deserialize)]

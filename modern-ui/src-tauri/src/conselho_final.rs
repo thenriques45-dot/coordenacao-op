@@ -200,11 +200,11 @@ pub(crate) fn preparar_linhas_ata_final(dados: &Value, linhas: &[LinhaAtaFinalIn
                 .map(|valor| valor.to_string())
                 .unwrap_or_default(),
             nome: aluno.get("nome").and_then(Value::as_str).unwrap_or("").to_string(),
-            status: status_ata(status_raw).to_string(),
+            status: status_ata_aluno(aluno),
             resultado: linha.map(|l| l.resultado.clone()).unwrap_or_default(),
             siglas: linha.map(|l| l.siglas.clone()).unwrap_or_default(),
             frequencia: linha.map(|l| l.frequencia.clone()).unwrap_or_default(),
-            linha_amarela: matches!(status_raw, "NCOM" | "RM" | "TR"),
+            linha_amarela: matches!(status_raw, "NCOM" | "RM" | "TR") && !ativo,
         });
     }
     saida.sort_by(|a, b| {
