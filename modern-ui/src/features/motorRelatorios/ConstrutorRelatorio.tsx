@@ -34,7 +34,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invokeApp } from "../appBridge";
 import { ListaOrdenavel } from "../ListaOrdenavel";
 import { CampoParametro, type OpcoesParametro } from "./CampoParametro";

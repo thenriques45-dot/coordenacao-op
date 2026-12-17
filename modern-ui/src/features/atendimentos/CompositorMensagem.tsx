@@ -48,7 +48,6 @@ export function CompositorMensagem({
   onCadastrarResponsavel?: () => void;
   onAtivarEnvioAutomatico?: () => void;
 }) {
-  const comTelefone = responsaveis.filter((r) => apenasDigitos(r.telefone));
   const [destIndice, setDestIndice] = useState(() => {
     const i = responsaveis.findIndex(temWhatsapp);
     return i >= 0 ? i : 0;

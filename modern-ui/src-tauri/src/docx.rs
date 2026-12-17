@@ -2179,7 +2179,7 @@ mod testes_rodape {
             ("Coordenador de Gestão Pedagógica", "Ana Coord"),
             ("Educação Especial", "Ana Coord"),
             ("MATEMÁTICA", "prof regente"),
-            ("Direção", "Hilda Diretora"),
+            ("Direção", "Maria Diretora"),
             ("Responsável pelo estudante", ""),
         ];
         documento.assinaturas_pei_final(&blocos);
@@ -2187,7 +2187,7 @@ mod testes_rodape {
         let xml = &documento.corpo;
         // Nomes acima da linha sempre em maiúsculas, seja como for digitado.
         assert!(xml.contains("<w:t xml:space=\"preserve\">PROF REGENTE</w:t>"));
-        assert!(xml.contains("<w:t xml:space=\"preserve\">HILDA DIRETORA</w:t>"));
+        assert!(xml.contains("<w:t xml:space=\"preserve\">MARIA DIRETORA</w:t>"));
         assert!(!xml.contains("prof regente"));
         // Nome do regente impresso antes da linha de sublinhar do seu bloco.
         let pos_nome = xml.find("PROF REGENTE").expect("nome do regente deve aparecer");

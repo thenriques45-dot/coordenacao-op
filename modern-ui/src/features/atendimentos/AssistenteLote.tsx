@@ -18,7 +18,6 @@ import {
   valorColuna,
   operadoresDoTipo,
   ordenarFila,
-  rotuloCampo,
   tipoDoCampo,
   type AlunoLote,
   type CampoColuna,

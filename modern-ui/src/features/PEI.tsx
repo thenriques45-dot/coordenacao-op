@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { invokeApp } from "./appBridge";
 import { semestreAtivo, type PrazosSemestre } from "./semestre";
 import { useWebAppConfig } from "./useWebAppConfig";
-import { BIMESTRES, ConfiguradoPorOutroBanner, MatrizBimestral } from "./webAppConfigUi";
+import { ConfiguradoPorOutroBanner, MatrizBimestral } from "./webAppConfigUi";
 import { agruparMembrosPorPessoa, carregarMembrosSincronizacao, garantirPerfilPersistido } from "./workgroupSync";
 import { equipeGestoraVazia, type EquipeGestora } from "./SettingsPage";
 import { listarEquipe, nomeExibicao, resolverPessoa } from "./equipe";

@@ -2,7 +2,7 @@ import { CalendarClock, Check, ExternalLink, MessageCircle, MoreVertical, Paperc
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { rotuloAtendido, separarAssinaturaRastreio, seloCanal } from "./dados";
 import { dataPorExtensoCurta } from "./formato";
-import type { AtendimentoAluno, AtendimentoAnexo, AtendimentoFollowUp, FollowupPrevisto, LinhaAtendimento } from "./tipos";
+import type { AtendimentoAnexo, AtendimentoFollowUp, FollowupPrevisto, LinhaAtendimento } from "./tipos";
 
 const TIPO_CONTATO_FAMILIA = "Contato com a família";
 

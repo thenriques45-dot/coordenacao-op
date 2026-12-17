@@ -10,10 +10,8 @@ import {
   colunasKanbanPadrao,
   coresCalendario,
   OPCOES_AVISO_EVENTO,
-  filtrarSugestoesFuzzy,
   formatarDataLonga,
   montarLinhaDoTempo,
-  normalizarTextoGestao,
   formatarVinculosEvento,
   obterVinculosEvento,
   obterVinculosTarefa,
@@ -84,17 +82,7 @@ function rotuloTurma(turma: TurmaCalendario) {
   return rotuloSerie(codigo) || codigo;
 }
 
-function adicionarSugestaoEmLista(texto: string, sugestao: string) {
-  const vinculos = separarVinculos(texto);
-  const chave = normalizarTextoGestao(sugestao);
-  const semAtual = vinculos.filter((item) => normalizarTextoGestao(item) !== chave);
-  return [...semAtual, sugestao].join(", ");
-}
 
-function ultimoItemDigitado(valor: string) {
-  const partes = valor.split(/[,;\n]/);
-  return partes[partes.length - 1]?.trim() ?? "";
-}
 
 export function CalendarioGestao({
   turmas,
@@ -223,20 +211,6 @@ export function CalendarioGestao({
     });
     return Array.from(itens).filter(Boolean).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [turmas, eventos, tarefas]);
-  const termoVinculoEvento = ultimoItemDigitado(formEvento.vinculo);
-  const vinculosEventoSelecionados = separarVinculos(formEvento.vinculo);
-  const sugestoesEvento = filtrarSugestoesFuzzy(
-    sugestoesVinculo.filter((item) => !vinculosEventoSelecionados.some((vinculo) => normalizarTextoGestao(vinculo) === normalizarTextoGestao(item))),
-    termoVinculoEvento,
-    5,
-  );
-  const termoVinculoTarefa = ultimoItemDigitado(formTarefa.vinculo);
-  const vinculosTarefaSelecionados = separarVinculos(formTarefa.vinculo);
-  const sugestoesTarefa = filtrarSugestoesFuzzy(
-    sugestoesVinculo.filter((item) => !vinculosTarefaSelecionados.some((vinculo) => normalizarTextoGestao(vinculo) === normalizarTextoGestao(item))),
-    termoVinculoTarefa,
-    5,
-  );
 
   function abrirNovoEvento(data = diaSelecionado) {
     setEventoEditando(null);

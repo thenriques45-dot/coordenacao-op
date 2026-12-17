@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { invokeApp } from "./appBridge";
 import { semestreAtivo, type PrazosSemestre } from "./semestre";
 import { useWebAppConfig } from "./useWebAppConfig";
-import { BIMESTRES, ConfiguradoPorOutroBanner, MatrizBimestral, paraTituloDisciplina } from "./webAppConfigUi";
+import { ConfiguradoPorOutroBanner, MatrizBimestral, paraTituloDisciplina } from "./webAppConfigUi";
 
 type RegistroPlanejamento = {
   professor: string;
@@ -59,8 +59,6 @@ const CONFIG_PADRAO: ConfigPlanejamento = {
   componentes_extras_anos_finais: {},
 };
 
-const SERIES_MEDIO = ["1ª Série", "2ª Série", "3ª Série"];
-const ANOS_ANOS_FINAIS = ["6º Ano", "7º Ano", "8º Ano", "9º Ano"];
 
 const SEGMENTOS: { chave: "anos_finais" | "medio"; rotulo: string }[] = [
   { chave: "anos_finais", rotulo: "Anos Finais (6º ao 9º ano)" },

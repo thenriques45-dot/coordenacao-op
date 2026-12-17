@@ -3,12 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import { invokeApp } from "./appBridge";
 import { CampoParametro, type OpcoesParametro } from "./motorRelatorios/CampoParametro";
 
-type TurmaResumoRelatorio = {
-  codigo: string;
-  serie: string | null;
-  ciclo: string | null;
-};
-
 type RelatorioAtendimentoContagem = {
   nome: string;
   total: number;
@@ -64,109 +58,6 @@ const opcoesBimestre = [
   { valor: "4", rotulo: "4º bimestre/conselho final" },
 ];
 
-const ROTULOS_CICLO: Record<string, string> = {
-  EI: "Ed. Infantil",
-  EFAI: "Anos iniciais",
-  EFAF: "Anos finais",
-  EM: "Ens. médio",
-};
-
-function rotuloCiclo(ciclo: string) {
-  return ROTULOS_CICLO[ciclo] ?? ciclo;
-}
-
-function TurmaChipSelector({
-  turmas,
-  selecionadas,
-  onToggle,
-  onSelecionarSubset,
-  onDesmarcarSubset,
-}: {
-  turmas: TurmaResumoRelatorio[];
-  selecionadas: Set<string>;
-  onToggle: (codigo: string) => void;
-  onSelecionarSubset: (codigos: string[]) => void;
-  onDesmarcarSubset: (codigos: string[]) => void;
-}) {
-  const [cicloFiltro, setCicloFiltro] = useState("todos");
-
-  const ciclos = useMemo(() => {
-    const set = new Set<string>();
-    turmas.forEach((t) => { if (t.ciclo) set.add(t.ciclo); });
-    return Array.from(set).sort();
-  }, [turmas]);
-
-  const turmasVisiveis = useMemo(
-    () =>
-      [...turmas]
-        .filter((t) => cicloFiltro === "todos" || t.ciclo === cicloFiltro)
-        .sort((a, b) => a.codigo.localeCompare(b.codigo, "pt-BR", { numeric: true })),
-    [turmas, cicloFiltro],
-  );
-
-  const codigosVisiveis = useMemo(() => turmasVisiveis.map((t) => t.codigo), [turmasVisiveis]);
-
-  return (
-    <div className="turma-selector">
-      {ciclos.length > 1 && (
-        <div className="turma-ciclo-filtro">
-          <button
-            type="button"
-            className={`turma-ciclo-btn${cicloFiltro === "todos" ? " ativo" : ""}`}
-            onClick={() => setCicloFiltro("todos")}
-          >
-            Todos
-          </button>
-          {ciclos.map((ciclo) => (
-            <button
-              key={ciclo}
-              type="button"
-              className={`turma-ciclo-btn${cicloFiltro === ciclo ? " ativo" : ""}`}
-              onClick={() => setCicloFiltro(ciclo)}
-            >
-              {rotuloCiclo(ciclo)}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="turma-selector-header">
-        <span className="turma-selector-label">Turmas</span>
-        <button type="button" className="turma-selector-btn" onClick={() => onSelecionarSubset(codigosVisiveis)}>
-          Todas
-        </button>
-        <button type="button" className="turma-selector-btn" onClick={() => onDesmarcarSubset(codigosVisiveis)}>
-          Nenhuma
-        </button>
-        <span className="turma-selector-count">
-          {selecionadas.size} de {turmas.length} selecionada{selecionadas.size !== 1 ? "s" : ""}
-        </span>
-      </div>
-      <div className="turma-chip-list">
-        {turmasVisiveis.map((t) => (
-          <button
-            key={t.codigo}
-            type="button"
-            className={`turma-chip${selecionadas.has(t.codigo) ? " selecionado" : ""}`}
-            onClick={() => onToggle(t.codigo)}
-          >
-            {t.codigo}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function rotuloSerie(valor?: string | null) {
-  if (!valor) return "";
-  return valor
-    .replace(/\b([1-3])\s*a\s+serie\b/gi, "$1ª Série")
-    .replace(/\b([1-9])\s*o\s+ano\b/gi, "$1º Ano")
-    .replace(/\bpre-escola\b/gi, "Pré-escola")
-    .replace(/\bbercario\b/gi, "Berçário")
-    .replace(/\bserie\b/gi, "Série")
-    .replace(/\bano\b/gi, "Ano");
-}
 type ReportDefinitionResumo = {
   id: string;
   nome: string;
@@ -765,7 +656,6 @@ function MonthlyLineChart({ meses, series, emptyText }: { meses: string[]; serie
     </div>
   );
 }
-
 
 type ValorExpressaoDTO =
   | { tipo: "texto"; valor: string }

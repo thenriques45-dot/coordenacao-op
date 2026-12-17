@@ -1,4 +1,4 @@
-import { MessageCircle, Paperclip, Phone, Search, UserRound, Users } from "lucide-react";
+import { MessageCircle, Phone, Search, UserRound, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { invokeApp } from "../appBridge";
 import type { MensagemTemplate } from "../SettingsPage";

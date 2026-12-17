@@ -395,15 +395,6 @@ function normalizarBusca(valor: string) {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
-function rotuloBimestre(valor: string | null | undefined) {
-  const opcoes = [
-    { valor: "1", rotulo: "1º bimestre" },
-    { valor: "2", rotulo: "2º bimestre" },
-    { valor: "3", rotulo: "3º bimestre" },
-    { valor: "4", rotulo: "4º bimestre/conselho final" },
-  ];
-  return opcoes.find((opcao) => opcao.valor === valor)?.rotulo ?? "1º bimestre";
-}
 
 function rotuloSerie(valor?: string | null) {
   if (!valor) return "";
@@ -2102,7 +2093,6 @@ function AlunoDetalheGestao({
             </thead>
             <tbody>
               {aluno.disciplinas.map((disciplina) => {
-                const nota = disciplina.mediaConselho ?? disciplina.mediaOriginal;
                 const mediaDisciplina = calcularMediaDisciplina(disciplina, bimestreAtual);
                 const frequencia = calcularFrequenciaDisciplina(disciplina);
                 const diagnosticoDisciplina = diagnosticoAvdPorDisciplina(aluno.diagnosticoAprendizagem, disciplina.nome);
