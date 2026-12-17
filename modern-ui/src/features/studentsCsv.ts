@@ -4,6 +4,8 @@ export type NovoAlunoPayload = {
   numero_chamada: number | null;
   ativo: boolean;
   deficiencias: string[];
+  // Texto da coluna "Situação do Aluno" (ex.: "Transferido"): vira o STATUS da ata.
+  situacao?: string;
 };
 
 export function normalizarTextoCsv(valor: string) {
@@ -84,7 +86,8 @@ export function parseCsvAlunos(texto: string) {
     const nome = extrairNomeSocial(obter(linha, "Nome do Aluno"));
     if (!ra || !nome) return [];
     const chamada = Number.parseInt(obter(linha, "Nº de chamada") || obter(linha, "Nº"), 10);
-    const situacao = normalizarTextoCsv(obter(linha, "Situação do Aluno") || obter(linha, "Situação"));
+    const situacaoTexto = (obter(linha, "Situação do Aluno") || obter(linha, "Situação")).trim();
+    const situacao = normalizarTextoCsv(situacaoTexto);
     const deficiencias = cabecalho.flatMap((coluna, indice) => {
       if (!colunasDeficiencia.has(normalizarTextoCsv(coluna))) return [];
       const valor = linha[indice] ?? "";
@@ -100,6 +103,7 @@ export function parseCsvAlunos(texto: string) {
       numero_chamada: Number.isFinite(chamada) ? chamada : null,
       ativo: ["ATIVO", "MATRICULADO", "FREQUENTE"].includes(situacao),
       deficiencias: Array.from(new Set(deficiencias)),
+      situacao: situacaoTexto,
     }];
   });
 

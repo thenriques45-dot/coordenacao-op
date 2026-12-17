@@ -332,6 +332,19 @@ const NOVIDADES_4_9_0: NovidadesVersao = {
 };
 
 export const NOVIDADES_POR_VERSAO: Record<string, EntradaNovidades> = {
+  "4.12.5": {
+    ...NOVIDADES_4_12_0,
+    outrasMudancas: [
+      ...(NOVIDADES_4_12_0.outrasMudancas ?? []),
+      "Corrigido no conselho final: na tela \"Confirmar resultado final\", o bloco \"Mostrar os aprovados direto\" ficava por cima da lista de alunos e escondia os botões de alguns alunos. Agora a lista aparece inteira e a tela rola normalmente.",
+      "Novo relatório \"Resultado Final do Conselho\" (em Relatórios): lista os aprovados, aprovados pelo conselho, aprovados parcialmente e retidos do conselho final, já com as decisões confirmadas pela coordenação, separados por turma, ciclo ou período. No construtor de relatórios, \"Conselho final — Resultado final\" também aparece em \"de onde vem o valor\" e pode ser usado como filtro em lista.",
+      "Corrigido: aluno que trocou de turma trazia para a turma nova as notas de expansões (aprofundamentos, Atualidades etc.) que só existiam na turma antiga, e elas apareciam no conselho final, na ata e no boletim. Agora só vêm as disciplinas que a turma nova também tem; as outras continuam guardadas na turma antiga. Notas já trazidas por engano são limpas sozinhas ao abrir o app.",
+      "Corrigido: alunos fictícios (de teste) que voltavam pela sincronização do grupo deixavam a ata com disciplinas e números de chamada repetidos (ex.: 1ª Série C). Agora o app os retira sozinho ao abrir e a cada sincronização. Gere a ata de novo depois de atualizar.",
+      "Corrigido: a coluna STATUS da ata ficava sempre em branco para alunos que não estão mais na turma. Agora a importação da lista de alunos guarda a situação da SED e a ata mostra NCOM, REMANEJADO ou TRANSFERIDO (com a linha amarela). Importe de novo a lista de alunos de cada turma para preencher as que já existem.",
+      "Siglas da ata mais claras: os aprofundamentos e orientações de estudo não ficam mais todos como \"APRO\" e \"ORIE\". Aprofundamento de Biologia vira A.BIO, de Química A.QUI, de Física A.FIS, e Orientação de Estudo em Língua Portuguesa/Matemática vira OE.PORT/OE.MAT.",
+      "Corrigido: uma cópia antiga de outro computador trocava o período e o ciclo da turma (ex.: 1ª Série C aparecendo como \"Manhã\"), e a turma sumia dos relatórios filtrados por período. Agora isso não acontece mais. Se alguma turma estiver com o período errado, acerte uma vez em Turmas → editar turma.",
+    ],
+  },
   "4.12.4": {
     ...NOVIDADES_4_12_0,
     outrasMudancas: [

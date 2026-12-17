@@ -882,7 +882,7 @@ pub(crate) fn preparar_alunos_ata(dados: &Value, bimestre: &str, _disciplinas: &
 
     for aluno in alunos.values() {
         let status_raw = aluno.get("status").and_then(Value::as_str).unwrap_or("");
-        let status = status_ata(status_raw).to_string();
+        let status = status_ata_aluno(aluno);
         let mut encaminhamento = status.clone();
         let codigos = extrair_encaminhamentos(aluno, bimestre);
         if !codigos.is_empty() {
@@ -958,7 +958,8 @@ pub(crate) fn preparar_alunos_ata(dados: &Value, bimestre: &str, _disciplinas: &
             notas,
             frequencia_percentual,
             encaminhamento,
-            linha_amarela: matches!(status_raw, "NCOM" | "RM" | "TR"),
+            linha_amarela: matches!(status_raw, "NCOM" | "RM" | "TR")
+                && !aluno.get("ativo").and_then(Value::as_bool).unwrap_or(true),
         });
     }
 
@@ -968,6 +969,27 @@ pub(crate) fn preparar_alunos_ata(dados: &Value, bimestre: &str, _disciplinas: &
         (numero_a, a.nome.clone()).cmp(&(numero_b, b.nome.clone()))
     });
     saida
+}
+
+// STATUS do aluno na ata: o código gravado (NCOM/RM/TR) por extenso; para
+// inativo com outra situação da lista da SED (ex.: "Abandono",
+// "Reclassificado"), o próprio texto da situação em maiúsculas.
+// Aluno ativo nunca tem STATUS (um status antigo que chegou pela
+// sincronização depois que ele voltou a ser ativo não aparece).
+pub(crate) fn status_ata_aluno(aluno: &Value) -> String {
+    let ativo = aluno.get("ativo").and_then(Value::as_bool).unwrap_or(true);
+    if ativo {
+        return String::new();
+    }
+    let codigo = status_ata(aluno.get("status").and_then(Value::as_str).unwrap_or(""));
+    if !codigo.is_empty() {
+        return codigo.to_string();
+    }
+    aluno
+        .get("situacao")
+        .and_then(Value::as_str)
+        .map(|s| s.trim().to_uppercase())
+        .unwrap_or_default()
 }
 
 pub(crate) fn status_ata(status: &str) -> &'static str {
@@ -980,6 +1002,21 @@ pub(crate) fn status_ata(status: &str) -> &'static str {
 }
 
 pub(crate) fn abreviar_disciplina(disciplina: &str) -> String {
+    // Expansões com o nome de uma disciplina da base: "Aprofundamento de
+    // Biologia" -> "A.BIO", "Orientação de Estudo em Matemática" -> "OE.MAT".
+    // Antes todas viravam "APRO"/"ORIE" e as colunas da ata ficavam iguais.
+    let normalizado = normalizar_texto_basico(disciplina);
+    for (prefixo, sigla) in [
+        ("APROFUNDAMENTO DE ", "A."),
+        ("APROFUNDAMENTO EM ", "A."),
+        ("ORIENTACAO DE ESTUDO EM ", "OE."),
+        ("ORIENTACAO DE ESTUDO DE ", "OE."),
+        ("ORIENTACAO DE ESTUDO ", "OE."),
+    ] {
+        if let Some(resto) = normalizado.strip_prefix(prefixo) {
+            return format!("{sigla}{}", abreviar_disciplina(resto));
+        }
+    }
     let maiuscula = disciplina.to_uppercase();
     match maiuscula.as_str() {
         "BIOLOGIA" => "BIO",
@@ -2236,5 +2273,23 @@ mod testes_rodape {
         let mut documento = DocumentoDocx::new();
         documento.titulo_ata_personalizado("Meu Relatório", 14, "lixo");
         assert!(documento.corpo.contains(r#"<w:color w:val="800080"/>"#));
+    }
+}
+
+#[cfg(test)]
+mod tests_siglas {
+    use super::*;
+
+    #[test]
+    fn aprofundamentos_e_orientacoes_tem_siglas_diferentes() {
+        assert_eq!(abreviar_disciplina("APROFUNDAMENTO DE BIOLOGIA"), "A.BIO");
+        assert_eq!(abreviar_disciplina("APROFUNDAMENTO DE QUIMICA"), "A.QUI");
+        assert_eq!(abreviar_disciplina("APROFUNDAMENTO DE FISICA"), "A.FIS");
+        assert_eq!(abreviar_disciplina("Aprofundamento de Física"), "A.FIS");
+        assert_eq!(abreviar_disciplina("APROFUNDAMENTO DE FILOSOFIA"), "A.FILO");
+        assert_eq!(abreviar_disciplina("ORIENTACAO DE ESTUDO LINGUA PORTUGUESA"), "OE.PORT");
+        assert_eq!(abreviar_disciplina("ORIENTACAO DE ESTUDO - MATEMATICA"), "OE.MAT");
+        assert_eq!(abreviar_disciplina("BIOLOGIA"), "BIO");
+        assert_eq!(abreviar_disciplina("FILOSOFIA"), "FILO");
     }
 }
