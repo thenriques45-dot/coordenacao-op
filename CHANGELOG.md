@@ -5,6 +5,10 @@
 ### Correções
 - **Coluna STATUS vazia na ata**: a ata do conselho tem a coluna STATUS para quem não está mais na turma (NCOM, REMANEJADO, TRANSFERIDO), mas a importação da lista de alunos lia a "Situação do Aluno" da SED só para saber se o aluno estava ativo e jogava o resto fora, então a coluna ficava sempre em branco. Agora a situação é guardada: "Não Comparecimento" vira NCOM, "Remanejado"/"Troca de classe" vira REMANEJADO e "Transferido"/"Baixa - Transferência" vira TRANSFERIDO (com a linha amarela, como antes). Outras situações de aluno inativo (ex.: Abandono, Reclassificado) aparecem por extenso. Para preencher as turmas que já existem, importe de novo a lista de alunos de cada turma (Turmas › Importar alunos). Vale para a ata do bimestre e a do conselho final.
 - **Siglas iguais nas colunas da ata**: os aprofundamentos e as orientações de estudo viravam todos "APRO" e "ORIE". Agora a sigla diz de qual disciplina é: Aprofundamento de Biologia vira A.BIO, de Química A.QUI, de Física A.FIS (e assim por diante), e Orientação de Estudo em Língua Portuguesa/Matemática vira OE.PORT/OE.MAT.
+- **Turma fora dos relatórios por período (1ª Série C)**: a mesma cópia antiga que trouxe os alunos fictícios trocou o período e o ciclo da 1ª Série C para "Manhã"/"Ensino Médio", e ela sumia dos relatórios filtrados pelo noturno. Agora um período ou ciclo fora do padrão do app, vindo de outro computador, não substitui o valor correto. A turma já afetada precisa ser acertada uma vez em Turmas › editar turma.
+
+### Interno
+- Faxina sem mudança de comportamento: código não usado removido das telas e textos de "O que há de novidade" movidos para `features/novidadesPorVersao.ts`.
 
 ## v4.12.4 - Alunos fictícios não voltam mais pela sincronização
 
