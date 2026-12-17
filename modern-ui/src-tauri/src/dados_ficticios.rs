@@ -59,6 +59,25 @@ fn tem_nota_com_disciplina_minuscula(aluno: &Value) -> bool {
         .unwrap_or(false)
 }
 
+/// Período e ciclo que o app grava vêm sempre em maiúsculas ("NOITE", "EM",
+/// "INTEGRAL (9 HORAS)"). As cópias com dados fictícios trouxeram "Manhã" e
+/// "Ensino Médio" escritos à mão — foi assim que a 1ª Série C (noturno) virou
+/// "manhã" em dezembro e sumiu dos relatórios filtrados pelo noturno. Um valor
+/// assim nunca deve passar por cima de um valor no padrão do app.
+pub(crate) fn configuracao_turma_fora_do_padrao(valor: Option<&Value>) -> bool {
+    match valor {
+        Some(Value::String(texto)) => tem_minuscula(texto),
+        _ => false,
+    }
+}
+
+pub(crate) fn configuracao_turma_no_padrao(valor: Option<&Value>) -> bool {
+    match valor {
+        Some(Value::String(texto)) => !texto.trim().is_empty() && !tem_minuscula(texto),
+        _ => false,
+    }
+}
+
 pub(crate) fn eh_aluno_ficticio(chave: &str, aluno: &Value) -> bool {
     chave_de_aluno_ficticio(chave) && tem_nota_com_disciplina_minuscula(aluno)
 }
@@ -245,5 +264,20 @@ mod tests {
         let alunos = mesclado["alunos"].as_object().unwrap();
         assert!(!alunos.contains_key("229692978016"));
         assert!(mesclado["carga_horaria"]["1"].get("Arte").is_none());
+    }
+
+    #[test]
+    fn periodo_escrito_a_mao_nao_apaga_o_noturno() {
+        let local = json!({ "codigo": "1ª Série C", "periodo": "NOITE", "ciclo": "EM", "alunos": {} });
+        let antiga = json!({ "codigo": "1ª Série C", "periodo": "Manhã", "ciclo": "Ensino Médio", "alunos": {} });
+        let mesclado = mesclar_arquivo_turma(&local, &antiga);
+        assert_eq!(mesclado["periodo"], "NOITE");
+        assert_eq!(mesclado["ciclo"], "EM");
+        // Valor no padrão do app que chega de outro computador continua valendo
+        // (mudança de período feita por um colega).
+        let colega = json!({ "codigo": "1ª Série C", "periodo": "TARDE", "alunos": {} });
+        assert_eq!(mesclar_arquivo_turma(&local, &colega)["periodo"], "TARDE");
+        // E o valor certo corrige um local escrito à mão.
+        assert_eq!(mesclar_arquivo_turma(&antiga, &local)["periodo"], "NOITE");
     }
 }

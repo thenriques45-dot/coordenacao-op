@@ -1563,6 +1563,14 @@ pub(crate) fn mesclar_arquivo_turma(local: &Value, incoming: &Value) -> Value {
     // Campos de configuração da turma: incoming vence
     for campo in &["codigo", "ano", "serie", "sala", "periodo", "ciclo", "carga_horaria"] {
         if let Some(valor) = incoming.get(*campo) {
+            // Período/ciclo escrito à mão ("Manhã") vindo de cópia antiga não
+            // apaga o valor certo daqui ("NOITE"). Ver dados_ficticios.rs.
+            if (*campo == "periodo" || *campo == "ciclo")
+                && configuracao_turma_fora_do_padrao(Some(valor))
+                && configuracao_turma_no_padrao(res_obj.get(*campo))
+            {
+                continue;
+            }
             res_obj.insert(campo.to_string(), valor.clone());
         }
     }
@@ -2006,7 +2014,19 @@ pub(crate) fn desduplicar_turmas_por_codigo(pasta: &Path) -> io::Result<()> {
         // (base_original) continue definindo código/série/sala/etc.
         if let Some(obj) = mesclado.as_object_mut() {
             for campo in ["codigo", "ano", "serie", "sala", "periodo", "ciclo", "carga_horaria"] {
-                if let Some(valor) = base_original.get(campo) {
+                let mut valor = base_original.get(campo);
+                // Base com período/ciclo escrito à mão ("Manhã"): se outra
+                // cópia tem o valor no padrão do app ("NOITE"), fica o dela.
+                if (campo == "periodo" || campo == "ciclo") && configuracao_turma_fora_do_padrao(valor) {
+                    if let Some(certo) = valores
+                        .iter()
+                        .map(|(_, extra)| extra.get(campo))
+                        .find(|v| configuracao_turma_no_padrao(*v))
+                    {
+                        valor = certo;
+                    }
+                }
+                if let Some(valor) = valor {
                     obj.insert(campo.to_string(), valor.clone());
                 }
             }
