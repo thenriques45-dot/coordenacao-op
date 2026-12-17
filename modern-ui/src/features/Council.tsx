@@ -1,7 +1,6 @@
 import {
   ArrowDownRight,
   ArrowUpRight,
-  BookOpen,
   CalendarClock,
   CheckCircle2,
   ClipboardList,

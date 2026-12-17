@@ -968,12 +968,12 @@ mod testes_assinantes_pei {
             Some("ANA COORDENADORA"),
             Some("   "),
             None,
-            "HILDA DIRETORA",
+            "MARIA DIRETORA",
         );
         assert_eq!(coord, "ANA COORDENADORA");
         assert_eq!(esp, "ANA COORDENADORA");
         assert!(!esp_proprio, "sem especializado próprio ⇒ bloco de colaborativo some");
-        assert_eq!(dir, "HILDA DIRETORA");
+        assert_eq!(dir, "MARIA DIRETORA");
     }
 
     #[test]
@@ -982,7 +982,7 @@ mod testes_assinantes_pei {
             Some("ANA"),
             Some("BRUNO ESPECIALISTA"),
             Some("VERA VICE"),
-            "HILDA DIRETORA",
+            "MARIA DIRETORA",
         );
         assert_eq!(esp, "BRUNO ESPECIALISTA");
         assert!(esp_proprio);
@@ -992,7 +992,7 @@ mod testes_assinantes_pei {
     #[test]
     fn sem_coordenador_especializado_fica_vazio_para_preencher_a_mao() {
         let (coord, esp, esp_proprio, _) =
-            resolver_nomes_assinantes(None, None, None, "HILDA DIRETORA");
+            resolver_nomes_assinantes(None, None, None, "MARIA DIRETORA");
         assert_eq!(coord, "");
         assert_eq!(esp, "");
         assert!(!esp_proprio);

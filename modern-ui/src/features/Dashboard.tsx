@@ -61,7 +61,6 @@ export function Dashboard({
   turmas,
   erroTurmas,
   onAbrirBusca,
-  onOpenTurmas,
   onOpenKanban,
   onOpenCalendario,
   onImportarAlunosLote,
@@ -69,7 +68,6 @@ export function Dashboard({
   turmas: TurmaDashboard[];
   erroTurmas: string;
   onAbrirBusca: () => void;
-  onOpenTurmas: () => void;
   onOpenKanban: () => void;
   onOpenCalendario: () => void;
   onImportarAlunosLote: () => void;

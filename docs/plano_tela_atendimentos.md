@@ -133,7 +133,7 @@ Novo módulo `whatsapp_api.rs`. Guardar em arquivo na pasta de dados do app (pad
 - Ficha do aluno (`ClassManagement`): mantém form completo; adicionar link discreto "Abrir na tela de Atendimentos" (thread do aluno). Garantir que os dois caminhos de gravação carregam `canal`.
 - Acessibilidade: nenhum status só por cor (todo selo com texto; bolinhas sempre com número); alvos ≥ 32px (densos) / ≥ 38px (ação); foco visível (borda acento) em todos os campos; fila assistida navegável por teclado; arrastar em 3a com alternativa.
 - Responsivo < 1280px: prévia de 1b colapsa em painel sobreposto; condições de 3a viram acordeão acima da fila. Largura mínima 1100px.
-- `CHANGELOG.md` + `VERSION` + entrada em `NOVIDADES_POR_VERSAO` (`App.tsx`).
+- `CHANGELOG.md` + `VERSION` + entrada em `NOVIDADES_POR_VERSAO` (`features/novidadesPorVersao.ts`).
 
 ## Tokens CSS a criar (claro / dark) — ver README §"Tokens usados"
 `--accent` `#e8202a`/`#c91a22` · `--accent-subtle` bg/border/text · `--sucesso` (canal wa.me) · `--atencao` (pendência) · `--api-oficial` (pago) · `--bolha-msg` (bolha WhatsApp) · `--divisor-linha`. Redefinir só os tokens no bloco `.theme-dark` (sem hex literal).
