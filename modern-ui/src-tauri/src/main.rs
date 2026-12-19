@@ -31,6 +31,7 @@ mod planejamento;
 mod prova_paulista;
 mod quadro_magnetico;
 mod remanejamento;
+mod remocoes;
 mod saresp;
 mod sheets_api;
 mod shell;
@@ -46,7 +47,7 @@ mod whatsapp_api;
 pub(crate) use {
     aluno_presente::*, apps_script_api::*, atendimentos_lote::*, apps_script_webapp_conteudo::*, apps_script_webapp_pei_conteudo::*, backup::*, config::*,
     conselho_final::*, conselho_pendrive::*, dados_ficticios::*, diagnostico_turma::*, diagnosticos::*, docx::*, fotos::*, github_oauth::*, google_oauth::*, grupo_google::*, ia::*, importador_alunos::*,
-    importador_expansoes::*, importador_mapao::*, infra::*, mensagem_familia::*, motor_relatorios::*, pei::*, pendencias::*, planejamento::*, prova_paulista::*, quadro_magnetico::*, remanejamento::*, saresp::*,
+    importador_expansoes::*, importador_mapao::*, infra::*, mensagem_familia::*, motor_relatorios::*, pei::*, pendencias::*, planejamento::*, prova_paulista::*, quadro_magnetico::*, remanejamento::*, remocoes::*, saresp::*,
     sheets_api::*, shell::*, sync::*, tipos::*, turmas::*, whatsapp_api::*,
 };
 

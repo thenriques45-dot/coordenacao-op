@@ -100,6 +100,9 @@ pub(crate) fn criar_turma(input: NovaTurmaInput) -> Result<TurmaResumo, String> 
 
     let texto = serde_json::to_string_pretty(&dados).map_err(|err| err.to_string())?;
     escrever_json_atomicamente(&caminho, &texto).map_err(|err| err.to_string())?;
+    // Turma criada de novo de propósito: desfaz uma remoção anterior, para a
+    // sincronização não apagá-la outra vez. Ver remocoes.rs.
+    cancelar_remocao_turma(input.ano, &codigo)?;
     let turma: TurmaArquivo = serde_json::from_value(dados).map_err(|err| err.to_string())?;
     Ok(resumir_turma(turma, caminho))
 }
@@ -111,6 +114,7 @@ pub(crate) fn editar_turma(caminho: String, input: NovaTurmaInput) -> Result<Tur
     validar_caminho_turma(&caminho_atual)?;
     let texto = fs::read_to_string(&caminho_atual).map_err(|err| err.to_string())?;
     let mut dados: Value = serde_json::from_str(sem_lixo_no_fim(&texto)).map_err(|err| err.to_string())?;
+    let dados_antes = dados.clone();
 
     let codigo = formatar_rotulo_turma_texto(input.codigo.trim());
     let serie = formatar_rotulo_turma_texto(input.serie.trim());
@@ -159,6 +163,13 @@ pub(crate) fn editar_turma(caminho: String, input: NovaTurmaInput) -> Result<Tur
     if caminhos_diferentes(&caminho_atual, &novo_caminho) && caminho_atual.exists() {
         fs::remove_file(&caminho_atual).map_err(|err| err.to_string())?;
     }
+    // Código ou ano mudou: a identidade antiga vai como removida (senão a
+    // cópia de um colega trazia a turma de volta com o nome antigo) e a nova
+    // perde qualquer remoção anterior.
+    if id_turma_de_valor(&dados_antes) != Some(id_turma(input.ano, &codigo)) {
+        registrar_remocao_turma(&dados_antes)?;
+        cancelar_remocao_turma(input.ano, &codigo)?;
+    }
 
     let turma: TurmaArquivo = serde_json::from_value(dados).map_err(|err| err.to_string())?;
     Ok(resumir_turma(turma, novo_caminho))
@@ -170,6 +181,13 @@ pub(crate) fn excluir_turma(caminho: String) -> Result<(), String> {
     let caminho = PathBuf::from(caminho);
     validar_caminho_turma(&caminho)?;
     if caminho.exists() {
+        // Anota a remoção para ela chegar aos outros computadores do grupo;
+        // sem isso a turma voltava pela cópia de quem ainda a tinha.
+        if let Ok(texto) = fs::read_to_string(&caminho) {
+            if let Ok(dados) = serde_json::from_str::<Value>(sem_lixo_no_fim(&texto)) {
+                registrar_remocao_turma(&dados)?;
+            }
+        }
         fs::remove_file(&caminho).map_err(|err| err.to_string())?;
     }
     Ok(())

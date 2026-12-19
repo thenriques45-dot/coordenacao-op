@@ -748,6 +748,9 @@ fn aplicar_dados_recebidos(temporario: &Path, destino: &Path, backup_destino: &P
     // por ano + código normalizado (ignorando acentos/maiúsculas) e mesclamos
     // qualquer grupo com mais de um arquivo.
     desduplicar_turmas_por_codigo(&temporario.join("persistidos"))?;
+    // Turmas excluídas (ou renomeadas) em algum computador do grupo não
+    // voltam pela cópia de quem ainda as tinha. Ver remocoes.rs.
+    aplicar_registro_recebido(destino, temporario)?;
     let _ = completar_bimestres_remanejados_na_pasta(&temporario.join("persistidos"));
 
     // Une as fotos locais às recebidas (sem perder fotos só locais).
@@ -2846,5 +2849,178 @@ mod testes_turma_duplicada {
         let mut desfeito = json!({"nome": "A", "lideranca_sala": null});
         mesclar_aluno(&mut desfeito, &json!({"nome": "A", "lideranca_sala": "lider"}));
         assert_eq!(desfeito["lideranca_sala"], Value::Null);
+    }
+}
+
+/// Três computadores simulados (A, B, C) numa mesma pasta de grupo,
+/// reproduzindo os casos reais de outubro a dezembro de 2026. Ver
+/// remocoes.rs.
+#[cfg(test)]
+mod testes_tres_computadores {
+    use super::*;
+    use serde_json::json;
+
+    fn pasta_de_teste(nome: &str) -> PathBuf {
+        let pasta = env::temp_dir().join(format!("coordop_tres_{nome}_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&pasta);
+        fs::create_dir_all(&pasta).unwrap();
+        pasta
+    }
+
+    fn gravar(caminho: &Path, valor: &Value) {
+        fs::create_dir_all(caminho.parent().unwrap()).unwrap();
+        fs::write(caminho, valor.to_string()).unwrap();
+    }
+
+    fn turma(codigo: &str, alunos: Value) -> Value {
+        json!({ "ano": 2026, "codigo": codigo, "alunos": alunos })
+    }
+
+    fn ler(caminho: &Path) -> Value {
+        serde_json::from_str(&fs::read_to_string(caminho).unwrap()).unwrap()
+    }
+
+    fn turmas_em(casa: &Path) -> Vec<String> {
+        let pasta = casa.join("dados/persistidos/2026");
+        let mut nomes: Vec<String> = fs::read_dir(&pasta)
+            .map(|it| it.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect())
+            .unwrap_or_default();
+        nomes.sort();
+        nomes
+    }
+
+    struct Grupo {
+        pasta: String,
+        casas: BTreeMap<&'static str, PathBuf>,
+    }
+
+    impl Grupo {
+        fn usar(&self, quem: &str) {
+            let casa = self.casas[quem].clone();
+            BASE_DE_TESTE.with(|base| *base.borrow_mut() = Some(casa));
+        }
+        fn publicar(&self, quem: &str) {
+            self.usar(quem);
+            publicar_dados_institucionais_sincronizacao(SyncInstitutionalInput {
+                pasta: self.pasta.clone(),
+                device_id: quem.to_string(),
+            })
+            .unwrap();
+            // Manifestos seguintes ficam com data estritamente maior.
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        fn puxar(&self, quem: &str) {
+            self.usar(quem);
+            carregar_dados_institucionais_sincronizacao(self.pasta.clone(), Some(quem.to_string())).unwrap();
+        }
+        fn casa(&self, quem: &str) -> &Path {
+            &self.casas[quem]
+        }
+    }
+
+    fn grupo(nome: &str) -> Grupo {
+        let raiz = pasta_de_teste(nome);
+        let nuvem = raiz.join("nuvem");
+        fs::create_dir_all(&nuvem).unwrap();
+        let casas = ["A", "B", "C"].into_iter().map(|q| (q, raiz.join(q))).collect();
+        Grupo { pasta: nuvem.to_string_lossy().to_string(), casas }
+    }
+
+    #[test]
+    fn turma_excluida_nao_volta_pela_copia_velha_de_um_colega() {
+        let g = grupo("exclusao");
+        for quem in ["A", "B", "C"] {
+            let pasta = g.casa(quem).join("dados/persistidos/2026");
+            gravar(&pasta.join("turma_6o Ano A.json"), &turma("6º Ano A", json!({})));
+            gravar(&pasta.join("turma_7o Ano B.json"), &turma("7º Ano B", json!({})));
+        }
+        g.publicar("C"); // C publica a cópia dele antes de tudo.
+
+        g.usar("A");
+        let caminho = g.casa("A").join("dados/persistidos/2026/turma_7o Ano B.json");
+        excluir_turma(caminho.to_string_lossy().to_string()).unwrap();
+        g.publicar("A");
+
+        g.puxar("B");
+        assert_eq!(turmas_em(g.casa("B")), vec!["turma_6o Ano A.json"]);
+
+        // A puxa o manifesto antigo de C (que ainda tem o 7º B): não volta.
+        g.puxar("A");
+        assert_eq!(turmas_em(g.casa("A")), vec!["turma_6o Ano A.json"]);
+
+        // C puxa e também perde a turma; republicar não a ressuscita.
+        g.puxar("C");
+        assert_eq!(turmas_em(g.casa("C")), vec!["turma_6o Ano A.json"]);
+        g.publicar("C");
+        g.puxar("B");
+        assert_eq!(turmas_em(g.casa("B")), vec!["turma_6o Ano A.json"]);
+    }
+
+    #[test]
+    fn turma_criada_de_novo_depois_da_exclusao_chega_aos_colegas() {
+        let g = grupo("recriar");
+        for quem in ["A", "B"] {
+            gravar(&g.casa(quem).join("dados/persistidos/2026/turma_7o Ano B.json"), &turma("7º Ano B", json!({})));
+        }
+        g.usar("A");
+        let caminho = g.casa("A").join("dados/persistidos/2026/turma_7o Ano B.json");
+        excluir_turma(caminho.to_string_lossy().to_string()).unwrap();
+        g.publicar("A");
+        g.puxar("B");
+        assert!(turmas_em(g.casa("B")).is_empty());
+
+        // A cadastra a turma outra vez.
+        g.usar("A");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        cancelar_remocao_turma(2026, "7º Ano B").unwrap();
+        gravar(&caminho, &turma("7º Ano B", json!({ "1": { "nome": "ANA" } })));
+        g.publicar("A");
+        g.puxar("B");
+        assert_eq!(turmas_em(g.casa("B")), vec!["turma_7o Ano B.json"]);
+    }
+
+    #[test]
+    fn mesma_turma_com_nome_de_arquivo_diferente_vira_uma_so() {
+        let g = grupo("grafia");
+        // A tem a cópia completa, com líder, no nome antigo.
+        gravar(
+            &g.casa("A").join("dados/persistidos/2026/turma_1a S_rie B.json"),
+            &turma("1ª Série B", json!({ "1": { "nome": "ISABELE", "lideranca_sala": "lider" } })),
+        );
+        // C tem uma cópia enxuta, no nome novo, com um aluno novo.
+        gravar(
+            &g.casa("C").join("dados/persistidos/2026/turma_1a Serie B.json"),
+            &turma("1ª Série B", json!({ "1": { "nome": "ISABELE" }, "2": { "nome": "BRYAN" } })),
+        );
+        g.publicar("C");
+        g.puxar("A");
+        assert_eq!(turmas_em(g.casa("A")), vec!["turma_1a S_rie B.json"]);
+        let unida = ler(&g.casa("A").join("dados/persistidos/2026/turma_1a S_rie B.json"));
+        assert_eq!(unida["alunos"]["1"]["lideranca_sala"], "lider");
+        assert_eq!(unida["alunos"]["2"]["nome"], "BRYAN");
+    }
+
+    #[test]
+    fn turma_renomeada_nao_deixa_a_antiga_voltar() {
+        let g = grupo("renomear");
+        for quem in ["A", "B"] {
+            gravar(&g.casa(quem).join("dados/persistidos/2026/turma_9o Ano X.json"), &turma("9º Ano X", json!({})));
+        }
+        g.publicar("B");
+        // A renomeia 9º X para 9º E (o que editar_turma faz com os arquivos
+        // e com o registro).
+        g.usar("A");
+        let pasta_a = g.casa("A").join("dados/persistidos/2026");
+        let antiga = ler(&pasta_a.join("turma_9o Ano X.json"));
+        fs::remove_file(pasta_a.join("turma_9o Ano X.json")).unwrap();
+        gravar(&pasta_a.join("turma_9o Ano E.json"), &turma("9º Ano E", json!({})));
+        registrar_remocao_turma(&antiga).unwrap();
+        cancelar_remocao_turma(2026, "9º Ano E").unwrap();
+        g.publicar("A");
+
+        g.puxar("A"); // manifesto antigo de B, ainda com 9º X
+        assert_eq!(turmas_em(g.casa("A")), vec!["turma_9o Ano E.json"]);
+        g.puxar("B");
+        assert_eq!(turmas_em(g.casa("B")), vec!["turma_9o Ano E.json"]);
     }
 }
